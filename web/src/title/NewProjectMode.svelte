@@ -2,7 +2,6 @@
   import type { Feature, Polygon } from "geojson";
   import { PolygonToolLayer } from "maplibre-draw-polygon";
   import { onMount } from "svelte";
-  import { OverpassSelector } from "svelte-utils/overpass";
   import { SplitComponent } from "svelte-utils/top_bar_layout";
   import { Loading, ModeLink, pageTitle, safeFetch } from "../common";
   import {
@@ -21,6 +20,8 @@
     loadingProgress,
     loadProject,
   } from "./loader";
+  import { osmSnapshotStorage, type OsmSnapshotMetadata } from "./osmSnapshot";
+  import OverpassImportSelector from "./OverpassImportSelector.svelte";
 
   let newProjectName = $state("");
   let example: string | null = $state(null);
@@ -32,13 +33,18 @@
     exampleAreas = await resp.json();
   });
 
-  async function gotXml(xml: string, boundary: Feature<Polygon>) {
+  async function gotXml(
+    xml: string,
+    boundary: Feature<Polygon>,
+    metadata: OsmSnapshotMetadata,
+  ) {
     loading = "Loading OSM";
     try {
       let studyAreaName = undefined;
+      const osmBytes = new TextEncoder().encode(xml);
       $backend = new Backend(
         undefined,
-        new TextEncoder().encode(xml),
+        osmBytes,
         boundary,
         $appFocus,
         studyAreaName,
@@ -47,14 +53,41 @@
       );
 
       const projectID = $projectStorage.createProject($backend.toSavefile());
+      let snapshotWarning: string | undefined;
+      try {
+        await osmSnapshotStorage.put(projectID, osmBytes, metadata);
+      } catch (error) {
+        snapshotWarning =
+          error instanceof Error ? error.message : String(error);
+      }
+      while (
+        snapshotWarning &&
+        window.confirm(
+          `The project is imported, but its OSM data could not be cached locally. Retry saving the snapshot?\n\n${snapshotWarning}`,
+        )
+      ) {
+        try {
+          await osmSnapshotStorage.put(projectID, osmBytes, metadata);
+          snapshotWarning = undefined;
+        } catch (error) {
+          snapshotWarning =
+            error instanceof Error ? error.message : String(error);
+        }
+      }
+
       // Calling loadProject would immediately re-fetch OSM data from Overpass
       // and recreate the backend. Instead, just call some of the things
       // it does.
       $currentProjectID = projectID;
       afterProjectLoaded(projectID);
       $mode = { mode: "add-neighbourhood" };
+      if (snapshotWarning) {
+        window.alert(
+          `The project was imported, but its OSM data could not be cached locally. Reopening may require another Overpass request.\n\n${snapshotWarning}`,
+        );
+      }
     } catch (err) {
-      window.alert(`Couldn't import from Overpass: ${err}`);
+      window.alert(`Couldn't create the project from OSM data: ${err}`);
     }
     loading = "";
   }
@@ -72,8 +105,11 @@
       window.alert(`Couldn't create project: ${err}`);
       return;
     }
-    await loadProject(projectID);
-    $mode = { mode: "add-neighbourhood" };
+    if (await loadProject(projectID)) {
+      $mode = { mode: "add-neighbourhood" };
+    } else {
+      example = null;
+    }
   }
 </script>
 
@@ -118,11 +154,11 @@
       <i>or...</i>
 
       <div>
-        <OverpassSelector
+        <OverpassImportSelector
           map={$map}
-          {gotXml}
+          onOsmXml={gotXml}
           onloading={(msg) => (loading = msg)}
-          onerror={(msg) => window.alert(msg)}
+          onerror={(msg) => window.alert(`Couldn't fetch OSM data: ${msg}`)}
         />
       </div>
     {/if}

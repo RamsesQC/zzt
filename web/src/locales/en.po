@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-08-30T11:22:11.838Z\n"
-"PO-Revision-Date: 2026-11-21T22:13:58.287Z\n"
+"PO-Revision-Date: 2026-12-05T19:49:30.460Z\n"
 "Last-Translator: \n"
 "Language: en\n"
 "Language-Team: \n"
@@ -843,13 +843,12 @@ msgid "Load a built-in area: <0/>"
 msgstr "Load a built-in area: <0/>"
 
 #: src/title/NewProjectMode.svelte
+#: src/title/OverpassImportSelector.svelte
 msgid "or..."
 msgstr "or..."
 
-#. placeholder {0}: projectName
-#: src/title/TitleMode.svelte
-msgid "Really delete project {0}? You can't undo this."
-msgstr "Really delete project {0}? You can't undo this."
+#~ msgid "Really delete project {0}? You can't undo this."
+#~ msgstr "Really delete project {0}? You can't undo this."
 
 #. placeholder {0}: existingName
 #: src/title/TitleMode.svelte
@@ -2147,6 +2146,7 @@ msgid "Table of Contents"
 msgstr "Table of Contents"
 
 #: src/common/draw_area/AreaControls.svelte
+#: src/title/OverpassImportSelector.svelte
 msgid "Polygon"
 msgstr "Polygon"
 
@@ -2178,6 +2178,7 @@ msgstr "<0>Click</0> to toggle snapping"
 #~ msgstr "Main road: {0} ({1} mph)"
 
 #: src/edit/FreehandLine.svelte
+#: src/title/OverpassImportSelector.svelte
 msgid "Feature"
 msgstr "Feature"
 
@@ -3092,3 +3093,29 @@ msgstr "Route in active configuration"
 #: src/common/CompareConfigurationSelector.svelte
 msgid "Compare active configuration against: <0><0>Original OSM baseline</0> <1/></0>"
 msgstr "Compare active configuration against: <0><0>Original OSM baseline</0> <1/></0>"
+
+#. placeholder {0}: msg
+#: src/title/NewProjectMode.svelte
+msgid "Couldn't fetch OSM data: {0}"
+msgstr "Couldn't fetch OSM data: {0}"
+
+#: src/title/OverpassImportSelector.svelte
+msgid "Import current view"
+msgstr "Import current view"
+
+#: src/title/OverpassImportSelector.svelte
+msgid "Draw an area to import on the map"
+msgstr "Draw an area to import on the map"
+
+#: src/title/OverpassImportSelector.svelte
+msgid "Save a copy of the osm.xml after importing"
+msgstr "Save a copy of the osm.xml after importing"
+
+#: src/title/OverpassImportSelector.svelte
+msgid "Retry import for last area"
+msgstr "Retry import for last area"
+
+#. placeholder {0}: projectName
+#: src/title/TitleMode.svelte
+msgid "Really delete project {0} and its local OSM snapshot? You can't undo this."
+msgstr "Really delete project {0} and its local OSM snapshot? You can't undo this."

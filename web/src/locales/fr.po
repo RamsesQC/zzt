@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-08-30T11:22:11.897Z\n"
-"PO-Revision-Date: 2026-11-21T22:13:58.291Z\n"
+"PO-Revision-Date: 2026-12-05T19:49:30.468Z\n"
 "Last-Translator: \n"
 "Language: fr\n"
 "Language-Team: \n"
@@ -791,13 +791,12 @@ msgid "Load a built-in area: <0/>"
 msgstr "Charger une zone pré-générée : <0/>"
 
 #: src/title/NewProjectMode.svelte
+#: src/title/OverpassImportSelector.svelte
 msgid "or..."
 msgstr "ou..."
 
-#. placeholder {0}: projectName
-#: src/title/TitleMode.svelte
-msgid "Really delete project {0}? You can't undo this."
-msgstr "Êtes-vous sûr de vouloir supprimer le projet {0} ? Annulation impossible."
+#~ msgid "Really delete project {0}? You can't undo this."
+#~ msgstr "Êtes-vous sûr de vouloir supprimer le projet {0} ? Annulation impossible."
 
 #. placeholder {0}: existingName
 #: src/title/TitleMode.svelte
@@ -1860,6 +1859,7 @@ msgstr ""
 #~ msgstr ""
 
 #: src/edit/FreehandLine.svelte
+#: src/title/OverpassImportSelector.svelte
 msgid "Feature"
 msgstr ""
 
@@ -1868,6 +1868,7 @@ msgid "LineString"
 msgstr ""
 
 #: src/common/draw_area/AreaControls.svelte
+#: src/title/OverpassImportSelector.svelte
 msgid "Polygon"
 msgstr ""
 
@@ -2604,4 +2605,30 @@ msgstr ""
 
 #: src/common/CompareConfigurationSelector.svelte
 msgid "Compare active configuration against: <0><0>Original OSM baseline</0> <1/></0>"
+msgstr ""
+
+#. placeholder {0}: msg
+#: src/title/NewProjectMode.svelte
+msgid "Couldn't fetch OSM data: {0}"
+msgstr ""
+
+#: src/title/OverpassImportSelector.svelte
+msgid "Import current view"
+msgstr ""
+
+#: src/title/OverpassImportSelector.svelte
+msgid "Draw an area to import on the map"
+msgstr ""
+
+#: src/title/OverpassImportSelector.svelte
+msgid "Save a copy of the osm.xml after importing"
+msgstr ""
+
+#: src/title/OverpassImportSelector.svelte
+msgid "Retry import for last area"
+msgstr ""
+
+#. placeholder {0}: projectName
+#: src/title/TitleMode.svelte
+msgid "Really delete project {0} and its local OSM snapshot? You can't undo this."
 msgstr ""

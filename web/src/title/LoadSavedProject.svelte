@@ -67,8 +67,9 @@
     gj.study_area_name = studyAreaName;
 
     let projectID = projectStorage.createProject(gj);
-    await loadProject(projectID);
-    $mode = { mode: "pick-neighbourhood" };
+    if (await loadProject(projectID)) {
+      $mode = { mode: "pick-neighbourhood" };
+    }
   }
 </script>
 

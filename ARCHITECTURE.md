@@ -39,7 +39,9 @@ flowchart LR
 The application is a stateful single-page app. Svelte controls navigation and
 map presentation; Rust/WASM owns the important geographic and transportation
 state. Projects are serialized as GeoJSON plus project metadata and stored in
-browser `localStorage`.
+browser `localStorage`. Custom-area OSM responses are stored separately in
+browser `IndexedDB` and keyed by project ID; the cache is local to that browser
+profile and is not included in GeoJSON project exports.
 
 ## Runtime flow
 
@@ -50,9 +52,17 @@ sequenceDiagram
   participant WASM as Rust LTN/WASM
   participant Model as MapModel
   participant Storage as ProjectStorage
+  participant Snapshot as OSM snapshot IndexedDB
 
   UI->>Storage: Open/create project
   Storage-->>UI: Project FeatureCollection
+  UI->>Snapshot: Read custom-area snapshot
+  alt Snapshot available
+    Snapshot-->>UI: Cached OSM response
+  else Snapshot missing
+    UI->>UI: Fetch and validate OSM via Overpass
+    UI->>Snapshot: Store OSM response
+  end
   UI->>Wrap: Instantiate Backend + input files
   Wrap->>WASM: LTN(mapModelInput|osmInput,boundary)
   WASM->>Model: Deserialize or build MapModel
@@ -99,7 +109,7 @@ continue to trigger their respective analyses against this selected baseline.
 | Global mode state | `web/src/stores.ts` | Svelte stores for the active mode, current project, backend, map, settings, route points, and metric buckets. |
 | HTML variants | `web/index.html`, `england.html`, `cnt.html` | Host the same Svelte app with different `AppFocus` values: global import/custom area, England, or Scotland/CNT. |
 | Project titles/loading | `web/src/title/`, `web/src/common/ProjectStorage.ts` | Project selection, creation, URL loading, localStorage persistence, schema migration, and asset/Overpass acquisition. |
-| Project loading | `web/src/title/loader.ts` | Downloads a prebuilt `.bin.gz` for CNT/England or an OSM PBF/boundary for example/global areas, and loads savefiles. |
+| Project loading and OSM snapshots | `web/src/title/loader.ts`, `web/src/title/osmSnapshot.ts` | Loads country models and built-in PBF/boundary assets; caches custom-area Overpass responses in IndexedDB and reuses them on reopen. |
 | Neighbourhood navigation | `web/src/pick_neighbourhood/PickNeighbourhoodMode.svelte` | Lists, creates, renames, and deletes neighbourhoods; selects editing or impact modes. |
 | Boundary creation | `web/src/AddNeighbourhoodMode.svelte`, `web/src/SetBoundaryMode.svelte` | Choose generated boundaries, merge boundaries, or draw/edit a neighbourhood boundary. |
 | Editing | `web/src/edit/NeighbourhoodMode.svelte` | The primary editing UI: filters, one-way roads, main roads, turn restrictions, undo/redo, shortcuts, and before/after display. |
@@ -116,7 +126,10 @@ continue to trigger their respective analyses against this selected baseline.
 OpenStreetMap (OSM) data. In this app, when a user imports or draws a custom
 study area, the frontend generates an Overpass query for that polygon, receives
 the OSM data inside it, and passes the result to the Rust/WASM backend for map
-construction.
+construction. The response is stored in IndexedDB for the custom project and
+reused when it is reopened. Older projects without a cache make one Overpass
+request on their next successful open. A local snapshot is not embedded in the
+project's GeoJSON export.
 
 Overpass is primarily used for custom/global areas. Prepackaged CNT, England,
 and built-in example areas use downloaded PBF extracts or serialized

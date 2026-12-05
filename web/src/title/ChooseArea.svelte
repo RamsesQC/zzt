@@ -76,7 +76,9 @@
           projectName,
           studyAreaName,
         );
-        await loadProject(projectID);
+        if (!(await loadProject(projectID))) {
+          return;
+        }
         $mode = { mode: "add-neighbourhood" };
         created = true;
       } catch (e) {
