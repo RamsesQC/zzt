@@ -569,6 +569,51 @@ mod tests {
     }
 
     #[test]
+    fn impact_to_one_destination_reverses_one_way_routes() {
+        let mut map = load_osm_xml("two_crossing_one_ways");
+        let destination = map
+            .intersections
+            .iter()
+            .max_by_key(|intersection| intersection.roads.len())
+            .unwrap()
+            .point
+            .0;
+        let roads: Vec<_> = map.roads.iter().map(|road| road.id).collect();
+
+        let to_destination = map.impact_to_one_destination(destination, roads.clone(), false);
+        let from_destination = map.impact_to_one_destination(destination, roads, true);
+        let road_midpoints = |routes: &geojson::FeatureCollection| {
+            let mut points: Vec<_> = routes
+                .features
+                .iter()
+                .map(|feature| {
+                    (
+                        feature
+                            .property("pt1_x")
+                            .unwrap()
+                            .as_f64()
+                            .unwrap()
+                            .to_bits(),
+                        feature
+                            .property("pt1_y")
+                            .unwrap()
+                            .as_f64()
+                            .unwrap()
+                            .to_bits(),
+                    )
+                })
+                .collect();
+            points.sort_unstable();
+            points
+        };
+
+        assert_ne!(
+            road_midpoints(&to_destination),
+            road_midpoints(&from_destination)
+        );
+    }
+
+    #[test]
     fn route_comparison_uses_selected_saved_configuration_without_changing_active_edits() {
         let mut map = load_osm_xml("simple_four_way_intersection");
         let active_savefile = map.to_savefile();

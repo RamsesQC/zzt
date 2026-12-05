@@ -1239,8 +1239,9 @@ impl MapModel {
 
     pub fn impact_to_one_destination(
         &mut self,
-        pt2: Coord,
-        from: Vec<RoadID>,
+        destination: Coord,
+        roads: Vec<RoadID>,
+        reverse_direction: bool,
     ) -> FeatureCollection {
         // main_road_penalty doesn't seem relevant for this question
         self.rebuild_router(1.0);
@@ -1248,27 +1249,32 @@ impl MapModel {
         let router_input_before = self.router_input_comparison();
         let router_input_after = self.router_input_after();
 
-        // From every road, calculate the route before and after to the one destination
+        // From every road, calculate the route before and after to the destination.
         let mut features = Vec::new();
         let mut highest_time_ratio: f64 = 1.0;
-        for r in from {
+        for r in roads {
             let road = self.get_r(r);
             let pt1 = road
                 .linestring
                 .point_at_ratio_from_start(&Euclidean, 0.5)
                 .unwrap()
                 .into();
+            let (start, end) = if reverse_direction {
+                (destination, pt1)
+            } else {
+                (pt1, destination)
+            };
 
             // TODO How to handle missing one or both routes missing?
             if let (Some(before), Some(after)) = (
                 self.router_before_with_penalty
                     .as_ref()
                     .unwrap()
-                    .route_from_points(&router_input_before, pt1, pt2),
+                    .route_from_points(&router_input_before, start, end),
                 self.router_after.as_ref().unwrap().route_from_points(
                     &router_input_after,
-                    pt1,
-                    pt2,
+                    start,
+                    end,
                 ),
             ) {
                 let from_pt = self.mercator.pt_to_wgs84(pt1);

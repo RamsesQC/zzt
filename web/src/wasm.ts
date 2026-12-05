@@ -293,7 +293,10 @@ export class Backend {
     );
   }
 
-  impactToOneDestination(pt: LngLat): FeatureCollection<
+  impactToOneDestination(
+    pt: LngLat,
+    reverseDirection: boolean,
+  ): FeatureCollection<
     LineString,
     {
       distance_before: number;
@@ -304,7 +307,9 @@ export class Backend {
       pt1_y: number;
     }
   > & { highest_time_ratio: number } {
-    return JSON.parse(this.inner.impactToOneDestination(pt.lng, pt.lat));
+    return JSON.parse(
+      this.inner.impactToOneDestination(pt.lng, pt.lat, reverseDirection),
+    );
   }
 
   predictImpact(fastSample: boolean): Impact {

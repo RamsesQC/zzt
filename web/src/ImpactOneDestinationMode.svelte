@@ -40,6 +40,7 @@
   let neighbourhoodGj = $backend!.renderNeighbourhood();
 
   let hovered: (Feature & MapGeoJSONFeature) | undefined = $state();
+  let reverseDirection = $state(false);
 
   onMount(() => {
     // There seems to be a race with the Marker component, so we wait just a bit before updating.
@@ -54,17 +55,40 @@
     if (!hovered) {
       return emptyGeojson() as CompareRoute;
     }
-    return $backend!.compareRoute(
-      new LngLat(hovered.properties!.pt1_x, hovered.properties!.pt1_y),
-      $oneDestination,
-      1.0,
+    const roadPoint = new LngLat(
+      hovered.properties!.pt1_x,
+      hovered.properties!.pt1_y,
     );
+    return reverseDirection
+      ? $backend!.compareRoute($oneDestination, roadPoint, 1.0)
+      : $backend!.compareRoute(roadPoint, $oneDestination, 1.0);
   }
 
   function compareRoute(f: Feature) {
-    $routePtA = new LngLat(f.properties!.pt1_x, f.properties!.pt1_y);
-    $routePtB = $oneDestination;
+    const roadPoint = new LngLat(f.properties!.pt1_x, f.properties!.pt1_y);
+    $routePtA = reverseDirection ? $oneDestination : roadPoint;
+    $routePtB = reverseDirection ? roadPoint : $oneDestination;
     $mode = { mode: "route", prevMode: "impact-one-destination" };
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    const target = e.target;
+    if (
+      e.key.toLowerCase() != "r" ||
+      e.repeat ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLSelectElement ||
+      target instanceof HTMLTextAreaElement ||
+      (target instanceof HTMLElement && target.isContentEditable)
+    ) {
+      return;
+    }
+
+    e.preventDefault();
+    reverseDirection = !reverseDirection;
   }
 
   function onRightClick(e: MapMouseEvent) {
@@ -73,7 +97,7 @@
   }
   let perRoadGj = $derived.by(() => {
     $mutationCounter;
-    return $backend!.impactToOneDestination($oneDestination);
+    return $backend!.impactToOneDestination($oneDestination, reverseDirection);
   });
   let routeGj = $derived.by(() => {
     $mutationCounter;
@@ -87,6 +111,7 @@
   );
 </script>
 
+<svelte:window onkeydown={onKeyDown} />
 <MapEvents oncontextmenu={onRightClick} />
 
 <SplitComponent>
@@ -110,9 +135,19 @@
   {#snippet left()}
     <BackButton mode={{ mode: "neighbourhood" }} />
 
+    {#if reverseDirection}
+      <p>
+        This shows the change in driving time from the destination to each road
+        in the neighbourhood.
+      </p>
+    {:else}
+      <p>
+        This shows the change in driving time from each road in the
+        neighbourhood to the destination.
+      </p>
+    {/if}
     <p>
-      This shows the change in driving time to one destination from everywhere
-      within the neighbourhood. Drag the pin around to change that destination.
+      Press <kbd>R</kbd> to reverse direction. Drag the pin to move the destination.
     </p>
     <CompareConfigurationSelector />
 

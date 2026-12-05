@@ -445,7 +445,9 @@
         to explore the change in journey times starting from everywhere in the
         neighbourhood going to one destination, designated by the orange X.
         Starting a journey from most streets isn’t affected by new filters, but
-        a few streets are coloured red.
+        a few streets are coloured red. Press R to reverse the direction and see
+        journeys from the X to each street; one-way streets can make these
+        journeys different.
       </p>
       <img alt="" src={image27} />
       <p>

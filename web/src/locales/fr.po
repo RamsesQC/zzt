@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-08-30T11:22:11.897Z\n"
-"PO-Revision-Date: 2026-12-05T19:49:30.468Z\n"
+"PO-Revision-Date: 2026-12-05T20:55:45.645Z\n"
 "Last-Translator: \n"
 "Language: fr\n"
 "Language-Team: \n"
@@ -226,11 +226,10 @@ msgstr ""
 msgid "B"
 msgstr ""
 
-#: src/ImpactOneDestinationMode.svelte
-msgid ""
-"This shows the change in driving time to one destination from everywhere\n"
-"within the neighbourhood. Drag the pin around to change that destination."
-msgstr ""
+#~ msgid ""
+#~ "This shows the change in driving time to one destination from everywhere\n"
+#~ "within the neighbourhood. Drag the pin around to change that destination."
+#~ msgstr ""
 
 #~ msgid "Route before changes"
 #~ msgstr "Itinéraire avant changements"
@@ -2373,17 +2372,16 @@ msgid ""
 "road traffic."
 msgstr ""
 
-#: src/user_guide/Page.svelte
-msgid ""
-"Another concern during public consultations is the effect on residents\n"
-"within an LTN who drive. Previously they may have taken a shortcut\n"
-"through the neighbourhood to visit the city centre, but a new filter\n"
-"might make their journey slightly more inconvenient. You can use a tool\n"
-"to explore the change in journey times starting from everywhere in the\n"
-"neighbourhood going to one destination, designated by the orange X.\n"
-"Starting a journey from most streets isn’t affected by new filters, but\n"
-"a few streets are coloured red."
-msgstr ""
+#~ msgid ""
+#~ "Another concern during public consultations is the effect on residents\n"
+#~ "within an LTN who drive. Previously they may have taken a shortcut\n"
+#~ "through the neighbourhood to visit the city centre, but a new filter\n"
+#~ "might make their journey slightly more inconvenient. You can use a tool\n"
+#~ "to explore the change in journey times starting from everywhere in the\n"
+#~ "neighbourhood going to one destination, designated by the orange X.\n"
+#~ "Starting a journey from most streets isn’t affected by new filters, but\n"
+#~ "a few streets are coloured red."
+#~ msgstr ""
 
 #: src/user_guide/Page.svelte
 msgid ""
@@ -2631,4 +2629,46 @@ msgstr ""
 #. placeholder {0}: projectName
 #: src/title/TitleMode.svelte
 msgid "Really delete project {0} and its local OSM snapshot? You can't undo this."
+msgstr ""
+
+#~ msgid "SELECT"
+#~ msgstr ""
+
+#~ msgid "TEXTAREA"
+#~ msgstr ""
+
+#~ msgid ""
+#~ "This shows the change in driving time {0}.\n"
+#~ "Press <0>R</0> to reverse direction. Drag the pin to move the\n"
+#~ "destination."
+#~ msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid ""
+"This shows the change in driving time from the destination to each road\n"
+"in the neighbourhood."
+msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid ""
+"This shows the change in driving time from each road in the\n"
+"neighbourhood to the destination."
+msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid "Press <0>R</0> to reverse direction. Drag the pin to move the destination."
+msgstr ""
+
+#: src/user_guide/Page.svelte
+msgid ""
+"Another concern during public consultations is the effect on residents\n"
+"within an LTN who drive. Previously they may have taken a shortcut\n"
+"through the neighbourhood to visit the city centre, but a new filter\n"
+"might make their journey slightly more inconvenient. You can use a tool\n"
+"to explore the change in journey times starting from everywhere in the\n"
+"neighbourhood going to one destination, designated by the orange X.\n"
+"Starting a journey from most streets isn’t affected by new filters, but\n"
+"a few streets are coloured red. Press R to reverse the direction and\n"
+"see journeys from the X to each street; one-way streets can make these\n"
+"journeys different."
 msgstr ""
