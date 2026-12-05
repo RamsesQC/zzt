@@ -86,6 +86,39 @@
     );
   }
 
+  function prettyPrintSignedValue(
+    delta: number,
+    format: (value: number) => string,
+  ): string {
+    if (delta > 0) {
+      return `+${format(delta)}`;
+    }
+    if (delta < 0) {
+      return `-${format(-delta)}`;
+    }
+    return format(0);
+  }
+
+  function prettyPrintDelta(
+    after: number,
+    before: number,
+    format: (value: number) => string,
+  ): string {
+    return prettyPrintSignedValue(after - before, format);
+  }
+
+  function prettyPrintAverageDelta(
+    outboundAfter: number,
+    outboundBefore: number,
+    inboundAfter: number,
+    inboundBefore: number,
+    format: (value: number) => string,
+  ): string {
+    const averageDelta =
+      (outboundAfter - outboundBefore + inboundAfter - inboundBefore) / 2;
+    return prettyPrintSignedValue(averageDelta, format);
+  }
+
   function routeLineColor(direction: "outbound" | "inbound") {
     if (direction == "inbound") {
       return constructMatchExpression(
@@ -268,6 +301,19 @@
           {prettyPrintDistance(outboundAfter!.properties.distance)},
           {prettyPrintTime(outboundAfter!.properties.time)}
         </p>
+        <p>
+          Change (after - before):
+          {prettyPrintDelta(
+            outboundAfter!.properties.distance,
+            outboundBefore!.properties.distance,
+            prettyPrintDistance,
+          )} distance,
+          {prettyPrintDelta(
+            outboundAfter!.properties.time,
+            outboundBefore!.properties.time,
+            prettyPrintTime,
+          )} time
+        </p>
       {:else if hovered}
         <p>No complete outbound route comparison is available.</p>
       {/if}
@@ -287,8 +333,42 @@
           {prettyPrintDistance(inboundAfter!.properties.distance)},
           {prettyPrintTime(inboundAfter!.properties.time)}
         </p>
+        <p>
+          Change (after - before):
+          {prettyPrintDelta(
+            inboundAfter!.properties.distance,
+            inboundBefore!.properties.distance,
+            prettyPrintDistance,
+          )} distance,
+          {prettyPrintDelta(
+            inboundAfter!.properties.time,
+            inboundBefore!.properties.time,
+            prettyPrintTime,
+          )} time
+        </p>
       {:else if hovered}
         <p>No complete inbound route comparison is available.</p>
+      {/if}
+      {#if hovered && hasCompleteComparison(outboundRouteGj) && hasCompleteComparison(inboundRouteGj)}
+        <p>
+          Average change (after - before):
+          {prettyPrintAverageDelta(
+            outboundAfter!.properties.distance,
+            outboundBefore!.properties.distance,
+            inboundAfter!.properties.distance,
+            inboundBefore!.properties.distance,
+            prettyPrintDistance,
+          )} distance,
+          {prettyPrintAverageDelta(
+            outboundAfter!.properties.time,
+            outboundBefore!.properties.time,
+            inboundAfter!.properties.time,
+            inboundBefore!.properties.time,
+            prettyPrintTime,
+          )} time
+        </p>
+      {:else if hovered}
+        <p>Average change (after - before): Unavailable</p>
       {/if}
     {:else}
       <u style:color={impactDirection == "inbound" ? "#ff9800" : "red"}
@@ -325,6 +405,21 @@
         </p>
       {:else}
         <p>Hover on a road to compare</p>
+      {/if}
+      {#if routeBefore && routeAfter}
+        <p>
+          Change (after - before):
+          {prettyPrintDelta(
+            routeAfter.properties.distance,
+            routeBefore.properties.distance,
+            prettyPrintDistance,
+          )} distance,
+          {prettyPrintDelta(
+            routeAfter.properties.time,
+            routeBefore.properties.time,
+            prettyPrintTime,
+          )} time
+        </p>
       {/if}
     {/if}
   {/snippet}

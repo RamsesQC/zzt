@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-08-30T11:22:11.897Z\n"
-"PO-Revision-Date: 2026-12-05T22:12:48.762Z\n"
+"PO-Revision-Date: 2026-12-05T22:38:51.158Z\n"
 "Last-Translator: \n"
 "Language: fr\n"
 "Language-Team: \n"
@@ -2751,12 +2751,11 @@ msgstr ""
 #~ "route tool and explore further."
 #~ msgstr ""
 
-#: src/user_guide/Page.svelte
-msgid ""
-"Hovering on a street shows the journey before and after the changes.\n"
-"Both mode shows separate route and time comparisons for each direction.\n"
-"Clicking a street keeps you in this analysis mode."
-msgstr ""
+#~ msgid ""
+#~ "Hovering on a street shows the journey before and after the changes.\n"
+#~ "Both mode shows separate route and time comparisons for each direction.\n"
+#~ "Clicking a street keeps you in this analysis mode."
+#~ msgstr ""
 
 #~ msgid "Inbound (before: orange, after: green)"
 #~ msgstr ""
@@ -2804,4 +2803,42 @@ msgid ""
 "ratios on the map, with unavailable comparisons shown neutrally. Press R\n"
 "to switch between Outbound and Inbound. In Both mode, press R to switch\n"
 "which direction is drawn on top."
+msgstr ""
+
+#. placeholder {0}: prettyPrintDelta( routeAfter.properties.distance, routeBefore.properties.distance, prettyPrintDistance, )
+#. placeholder {1}: prettyPrintDelta( routeAfter.properties.time, routeBefore.properties.time, prettyPrintTime, )
+#. placeholder {0}: prettyPrintDelta( inboundAfter!.properties.distance, inboundBefore!.properties.distance, prettyPrintDistance, )
+#. placeholder {1}: prettyPrintDelta( inboundAfter!.properties.time, inboundBefore!.properties.time, prettyPrintTime, )
+#. placeholder {0}: prettyPrintDelta( outboundAfter!.properties.distance, outboundBefore!.properties.distance, prettyPrintDistance, )
+#. placeholder {1}: prettyPrintDelta( outboundAfter!.properties.time, outboundBefore!.properties.time, prettyPrintTime, )
+#: src/ImpactOneDestinationMode.svelte
+#: src/ImpactOneDestinationMode.svelte
+#: src/ImpactOneDestinationMode.svelte
+msgid "Change (after - before): {0} distance, {1} time"
+msgstr ""
+
+#~ msgid ""
+#~ "Hovering on a street shows the journey before and after the changes.\n"
+#~ "It also shows the distance and time changes (after minus before). Both\n"
+#~ "mode shows separate route comparisons and changes for each direction.\n"
+#~ "Clicking a street keeps you in this analysis mode."
+#~ msgstr ""
+
+#. placeholder {0}: prettyPrintAverageDelta( outboundAfter!.properties.distance, outboundBefore!.properties.distance, inboundAfter!.properties.distance, inboundBefore!.properties.distance, prettyPrintDistance, )
+#. placeholder {1}: prettyPrintAverageDelta( outboundAfter!.properties.time, outboundBefore!.properties.time, inboundAfter!.properties.time, inboundBefore!.properties.time, prettyPrintTime, )
+#: src/ImpactOneDestinationMode.svelte
+msgid "Average change (after - before): {0} distance, {1} time"
+msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid "Average change (after - before): Unavailable"
+msgstr ""
+
+#: src/user_guide/Page.svelte
+msgid ""
+"Hovering on a street shows the journey before and after the changes. It\n"
+"also shows the distance and time changes (after minus before). Both mode\n"
+"shows separate route comparisons and changes for each direction, plus\n"
+"their average change when both comparisons are available. Clicking a\n"
+"street keeps you in this analysis mode."
 msgstr ""

@@ -453,9 +453,11 @@
       </p>
       <img alt="" src={image27} />
       <p>
-        Hovering on a street shows the journey before and after the changes.
-        Both mode shows separate route and time comparisons for each direction.
-        Clicking a street keeps you in this analysis mode.
+        Hovering on a street shows the journey before and after the changes. It
+        also shows the distance and time changes (after minus before). Both mode
+        shows separate route comparisons and changes for each direction, plus
+        their average change when both comparisons are available. Clicking a
+        street keeps you in this analysis mode.
       </p>
       <img alt="" src={image28} />
 
