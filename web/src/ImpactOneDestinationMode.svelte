@@ -5,7 +5,7 @@
     type MapGeoJSONFeature,
     type MapMouseEvent,
   } from "maplibre-gl";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import {
     FillLayer,
     GeoJSON,
@@ -25,22 +25,30 @@
     prettyPrintTime,
   } from "./common";
   import CompareConfigurationSelector from "./common/CompareConfigurationSelector.svelte";
+  import { setImpactRouteLayerOrder } from "./common/zorder";
   import { colorByCellColor, ModalFilterLayer } from "./layers";
   import {
     backend,
     ensurePointInVisibleBounds,
+    map,
     mode,
     mutationCounter,
     oneDestination,
-    routePtA,
-    routePtB,
   } from "./stores";
-  import type { CompareRoute } from "./wasm";
+  import type { CompareRoute, ImpactDirection } from "./wasm";
 
   let neighbourhoodGj = $backend!.renderNeighbourhood();
 
+  type RouteDirection = "outbound" | "inbound";
+  type ImpactMode = "directional" | "both";
+
   let hovered: (Feature & MapGeoJSONFeature) | undefined = $state();
-  let reverseDirection = $state(false);
+  let impactMode = $state<ImpactMode>("directional");
+  let directionalDirection = $state<RouteDirection>("outbound");
+  let topDirection = $state<RouteDirection>("outbound");
+  let impactDirection = $derived<ImpactDirection>(
+    impactMode == "both" ? "both" : directionalDirection,
+  );
 
   onMount(() => {
     // There seems to be a race with the Marker component, so we wait just a bit before updating.
@@ -51,7 +59,10 @@
     }, 10);
   });
 
-  function previewRoutes(hovered: Feature | undefined): CompareRoute {
+  function previewRoutes(
+    hovered: Feature | undefined,
+    direction: "outbound" | "inbound",
+  ): CompareRoute {
     if (!hovered) {
       return emptyGeojson() as CompareRoute;
     }
@@ -59,16 +70,35 @@
       hovered.properties!.pt1_x,
       hovered.properties!.pt1_y,
     );
-    return reverseDirection
-      ? $backend!.compareRoute($oneDestination, roadPoint, 1.0)
-      : $backend!.compareRoute(roadPoint, $oneDestination, 1.0);
+    const routes =
+      direction == "inbound"
+        ? $backend!.compareRoute($oneDestination, roadPoint, 1.0)
+        : $backend!.compareRoute(roadPoint, $oneDestination, 1.0);
+    return hasCompleteComparison(routes)
+      ? routes
+      : (emptyGeojson() as CompareRoute);
   }
 
-  function compareRoute(f: Feature) {
-    const roadPoint = new LngLat(f.properties!.pt1_x, f.properties!.pt1_y);
-    $routePtA = reverseDirection ? $oneDestination : roadPoint;
-    $routePtB = reverseDirection ? roadPoint : $oneDestination;
-    $mode = { mode: "route", prevMode: "impact-one-destination" };
+  function hasCompleteComparison(routes: CompareRoute): boolean {
+    return (
+      routes.features.some((f) => f.properties.kind == "before") &&
+      routes.features.some((f) => f.properties.kind == "after")
+    );
+  }
+
+  function routeLineColor(direction: "outbound" | "inbound") {
+    if (direction == "inbound") {
+      return constructMatchExpression(
+        ["get", "kind"],
+        { before: "#ff9800", after: "green" },
+        "#ff9800",
+      );
+    }
+    return constructMatchExpression(
+      ["get", "kind"],
+      { before: "red", after: "blue" },
+      "red",
+    );
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -88,8 +118,25 @@
     }
 
     e.preventDefault();
-    reverseDirection = !reverseDirection;
+    if (impactMode == "both") {
+      topDirection = topDirection == "outbound" ? "inbound" : "outbound";
+    } else {
+      directionalDirection =
+        directionalDirection == "outbound" ? "inbound" : "outbound";
+    }
   }
+
+  $effect(() => {
+    $map;
+    if (impactMode == "both") {
+      topDirection;
+      tick().then(() => {
+        if (impactMode == "both") {
+          setImpactRouteLayerOrder(topDirection);
+        }
+      });
+    }
+  });
 
   function onRightClick(e: MapMouseEvent) {
     // Move the first marker, for convenience
@@ -97,17 +144,51 @@
   }
   let perRoadGj = $derived.by(() => {
     $mutationCounter;
-    return $backend!.impactToOneDestination($oneDestination, reverseDirection);
+    return $backend!.impactToOneDestination($oneDestination, impactDirection);
   });
-  let routeGj = $derived.by(() => {
+  let displayedRoadsGj = $derived.by(() => {
+    if (impactMode == "both") {
+      return perRoadGj;
+    }
+    return {
+      ...perRoadGj,
+      features: perRoadGj.features.filter(
+        (f) => typeof f.properties.time_ratio == "number",
+      ),
+    };
+  });
+  let outboundRouteGj = $derived.by(() => {
     $mutationCounter;
-    return previewRoutes(hovered);
+    return impactMode == "directional" && directionalDirection == "inbound"
+      ? (emptyGeojson() as CompareRoute)
+      : previewRoutes(hovered, "outbound");
   });
+  let inboundRouteGj = $derived.by(() => {
+    $mutationCounter;
+    return impactMode == "directional" && directionalDirection == "outbound"
+      ? (emptyGeojson() as CompareRoute)
+      : previewRoutes(hovered, "inbound");
+  });
+  let activeRouteGj = $derived(
+    directionalDirection == "inbound" ? inboundRouteGj : outboundRouteGj,
+  );
   let routeBefore = $derived(
-    routeGj.features.find((f) => f.properties.kind == "before"),
+    activeRouteGj.features.find((f) => f.properties.kind == "before"),
   );
   let routeAfter = $derived(
-    routeGj.features.find((f) => f.properties.kind == "after"),
+    activeRouteGj.features.find((f) => f.properties.kind == "after"),
+  );
+  let outboundBefore = $derived(
+    outboundRouteGj.features.find((f) => f.properties.kind == "before"),
+  );
+  let outboundAfter = $derived(
+    outboundRouteGj.features.find((f) => f.properties.kind == "after"),
+  );
+  let inboundBefore = $derived(
+    inboundRouteGj.features.find((f) => f.properties.kind == "before"),
+  );
+  let inboundAfter = $derived(
+    inboundRouteGj.features.find((f) => f.properties.kind == "after"),
   );
 </script>
 
@@ -135,7 +216,12 @@
   {#snippet left()}
     <BackButton mode={{ mode: "neighbourhood" }} />
 
-    {#if reverseDirection}
+    {#if impactMode == "both"}
+      <p>
+        This shows both directions. The map uses the mean of the outbound and
+        inbound time ratios.
+      </p>
+    {:else if directionalDirection == "inbound"}
       <p>
         This shows the change in driving time from the destination to each road
         in the neighbourhood.
@@ -147,42 +233,99 @@
       </p>
     {/if}
     <p>
-      Press <kbd>R</kbd> to reverse direction. Drag the pin to move the destination.
+      {#if impactMode == "both"}
+        Press <kbd>R</kbd> to switch which direction is drawn on top.
+      {:else}
+        Press <kbd>R</kbd> to toggle Outbound/Inbound.
+      {/if}
+      Drag the pin to move the destination.
     </p>
+    <label>
+      Mode
+      <select bind:value={impactMode}>
+        <option value="directional">Outbound / Inbound</option>
+        <option value="both">Both</option>
+      </select>
+    </label>
     <CompareConfigurationSelector />
 
-    <u style:color="red">Route in comparison configuration</u>
-    {#if routeBefore}
-      <p>
-        {prettyPrintDistance(routeBefore.properties.distance)}, {prettyPrintTime(
-          routeBefore.properties.time,
-        )}
-      </p>
-    {:else if routeAfter}
-      <p>
-        No possible route (
-        <i>This is usually a known software bug</i>
-        )
-      </p>
-    {:else}
-      <p>Hover on a road to compare</p>
-    {/if}
+    {#if impactMode == "both"}
+      {#if !hovered}
+        <p>Hover on a road to compare both directions.</p>
+      {/if}
+      <h3>
+        Outbound (before: red, after: blue)
+        {#if topDirection == "outbound"}- on top{/if}
+      </h3>
+      {#if hovered && hasCompleteComparison(outboundRouteGj)}
+        <u style:color="red">Route in comparison configuration</u>
+        <p>
+          {prettyPrintDistance(outboundBefore!.properties.distance)},
+          {prettyPrintTime(outboundBefore!.properties.time)}
+        </p>
+        <u style:color="blue">Route in active configuration</u>
+        <p>
+          {prettyPrintDistance(outboundAfter!.properties.distance)},
+          {prettyPrintTime(outboundAfter!.properties.time)}
+        </p>
+      {:else if hovered}
+        <p>No complete outbound route comparison is available.</p>
+      {/if}
 
-    <u style:color="blue">Route in active configuration</u>
-    {#if routeAfter}
-      <p>
-        {prettyPrintDistance(routeAfter.properties.distance)}, {prettyPrintTime(
-          routeAfter.properties.time,
-        )}
-      </p>
-    {:else if routeBefore}
-      <p>
-        No possible route (
-        <i>This is usually a known software bug</i>
-        )
-      </p>
+      <h3>
+        Inbound (before: orange, after: green)
+        {#if topDirection == "inbound"}- on top{/if}
+      </h3>
+      {#if hovered && hasCompleteComparison(inboundRouteGj)}
+        <u style:color="#ff9800">Route in comparison configuration</u>
+        <p>
+          {prettyPrintDistance(inboundBefore!.properties.distance)},
+          {prettyPrintTime(inboundBefore!.properties.time)}
+        </p>
+        <u style:color="green">Route in active configuration</u>
+        <p>
+          {prettyPrintDistance(inboundAfter!.properties.distance)},
+          {prettyPrintTime(inboundAfter!.properties.time)}
+        </p>
+      {:else if hovered}
+        <p>No complete inbound route comparison is available.</p>
+      {/if}
     {:else}
-      <p>Hover on a road to compare</p>
+      <u style:color={impactDirection == "inbound" ? "#ff9800" : "red"}
+        >Route in comparison configuration</u
+      >
+      {#if routeBefore}
+        <p>
+          {prettyPrintDistance(routeBefore.properties.distance)},
+          {prettyPrintTime(routeBefore.properties.time)}
+        </p>
+      {:else if routeAfter}
+        <p>
+          No possible route (
+          <i>This is usually a known software bug</i>
+          )
+        </p>
+      {:else}
+        <p>Hover on a road to compare</p>
+      {/if}
+
+      <u style:color={impactDirection == "inbound" ? "green" : "blue"}
+        >Route in active configuration</u
+      >
+      {#if routeAfter}
+        <p>
+          {prettyPrintDistance(routeAfter.properties.distance)},
+          {prettyPrintTime(routeAfter.properties.time)}
+        </p>
+      {:else if routeBefore}
+        <p>
+          No possible route (
+          <i>This is usually a known software bug</i>
+          )
+        </p>
+      {:else}
+        <p>Hover on a road to compare</p>
+      {/if}
     {/if}
   {/snippet}
 
@@ -198,53 +341,69 @@
       />
     </GeoJSON>
 
-    <GeoJSON data={perRoadGj} generateId>
+    <GeoJSON data={displayedRoadsGj} generateId>
       <LineLayer
         {...layerId("interior-roads")}
         paint={{
           "line-color": [
-            "interpolate-hcl",
-            ["linear"],
-            ["/", ["get", "time_after"], ["get", "time_before"]],
-            1,
-            "white",
-            Math.max(perRoadGj.highest_time_ratio, 1.1),
-            "red",
+            "case",
+            ["has", "time_ratio"],
+            [
+              "interpolate-hcl",
+              ["linear"],
+              ["get", "time_ratio"],
+              1,
+              "white",
+              Math.max(perRoadGj.highest_time_ratio, 1.1),
+              "red",
+            ],
+            "#a6a6a6",
           ],
           "line-width": 5,
         }}
         manageHoverState
-        onclick={(e) => compareRoute(e.features[0])}
         bind:hovered
       >
         <Popup openOn="hover">
           {#snippet children({ data })}
             {@const props = data!.properties!}
-            <p>
-              Time ratio: {(props.time_after / props.time_before).toFixed(1)}
-            </p>
+            {#if impactDirection == "both"}
+              <p>
+                Outbound time ratio: {props.outbound_available
+                  ? (props.outbound_time_ratio?.toFixed(1) ?? "Unavailable")
+                  : "Unavailable"}
+              </p>
+              <p>
+                Inbound time ratio: {props.inbound_available
+                  ? (props.inbound_time_ratio?.toFixed(1) ?? "Unavailable")
+                  : "Unavailable"}
+              </p>
+            {:else}
+              <p>Time ratio: {props.time_ratio?.toFixed(1) ?? "Unavailable"}</p>
+            {/if}
           {/snippet}
         </Popup>
       </LineLayer>
     </GeoJSON>
 
-    <GeoJSON data={routeGj}>
-      <LineLayer
-        {...layerId("compare-route")}
-        interactive={false}
-        paint={{
-          "line-width": 10,
-          "line-color": constructMatchExpression(
-            ["get", "kind"],
-            {
-              before: "red",
-              after: "blue",
-            },
-            "red",
-          ),
-        }}
-      />
-    </GeoJSON>
+    {#if impactMode == "both" || directionalDirection == "outbound"}
+      <GeoJSON data={outboundRouteGj}>
+        <LineLayer
+          {...layerId("impact-route-outbound")}
+          interactive={false}
+          paint={{ "line-width": 10, "line-color": routeLineColor("outbound") }}
+        />
+      </GeoJSON>
+    {/if}
+    {#if impactMode == "both" || directionalDirection == "inbound"}
+      <GeoJSON data={inboundRouteGj}>
+        <LineLayer
+          {...layerId("impact-route-inbound")}
+          interactive={false}
+          paint={{ "line-width": 10, "line-color": routeLineColor("inbound") }}
+        />
+      </GeoJSON>
+    {/if}
 
     <ModalFilterLayer interactive={false} />
 

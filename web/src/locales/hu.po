@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-08-30T11:22:11.919Z\n"
-"PO-Revision-Date: 2026-12-05T20:55:45.653Z\n"
+"PO-Revision-Date: 2026-12-05T22:12:48.771Z\n"
 "Last-Translator: \n"
 "Language: hu\n"
 "Language-Team: \n"
@@ -245,7 +245,7 @@ msgstr ""
 #~ msgid "Route after changes"
 #~ msgstr ""
 
-#. placeholder {0}: (props.time_after / props.time_before).toFixed(1)
+#. placeholder {0}: props.time_ratio?.toFixed(1) ?? "Unavailable"
 #: src/ImpactOneDestinationMode.svelte
 msgid "Time ratio: {0}"
 msgstr ""
@@ -2369,12 +2369,11 @@ msgstr ""
 #~ "a few streets are coloured red."
 #~ msgstr ""
 
-#: src/user_guide/Page.svelte
-msgid ""
-"Hovering on one of the streets shows the journey before and after the\n"
-"changes. You can click any of these to open in the route tool and\n"
-"explore further."
-msgstr ""
+#~ msgid ""
+#~ "Hovering on one of the streets shows the journey before and after the\n"
+#~ "changes. You can click any of these to open in the route tool and\n"
+#~ "explore further."
+#~ msgstr ""
 
 #: src/user_guide/Page.svelte
 msgid ""
@@ -2579,10 +2578,14 @@ msgstr ""
 
 #: src/RouteMode.svelte
 #: src/ImpactOneDestinationMode.svelte
+#: src/ImpactOneDestinationMode.svelte
+#: src/ImpactOneDestinationMode.svelte
 msgid "Route in comparison configuration"
 msgstr ""
 
 #: src/RouteMode.svelte
+#: src/ImpactOneDestinationMode.svelte
+#: src/ImpactOneDestinationMode.svelte
 #: src/ImpactOneDestinationMode.svelte
 msgid "Route in active configuration"
 msgstr ""
@@ -2641,8 +2644,136 @@ msgid ""
 "neighbourhood to the destination."
 msgstr ""
 
+#~ msgid "Press <0>R</0> to reverse direction. Drag the pin to move the destination."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Another concern during public consultations is the effect on residents\n"
+#~ "within an LTN who drive. Previously they may have taken a shortcut\n"
+#~ "through the neighbourhood to visit the city centre, but a new filter\n"
+#~ "might make their journey slightly more inconvenient. You can use a tool\n"
+#~ "to explore the change in journey times starting from everywhere in the\n"
+#~ "neighbourhood going to one destination, designated by the orange X.\n"
+#~ "Starting a journey from most streets isn’t affected by new filters, but\n"
+#~ "a few streets are coloured red. Press R to reverse the direction and\n"
+#~ "see journeys from the X to each street; one-way streets can make these\n"
+#~ "journeys different."
+#~ msgstr ""
+
 #: src/ImpactOneDestinationMode.svelte
-msgid "Press <0>R</0> to reverse direction. Drag the pin to move the destination."
+msgid ""
+"This shows both directions. The map uses the mean of the outbound and\n"
+"inbound time ratios."
+msgstr ""
+
+#~ msgid ""
+#~ "Press <0>R</0> to toggle Outbound/Inbound; in Both mode, it switches\n"
+#~ "to Outbound. Drag the pin to move the destination."
+#~ msgstr ""
+
+#~ msgid "Direction <0><0>Outbound</0> <1>Inbound</1> <2>Both</2></0>"
+#~ msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid "Hover on a road to compare both directions."
+msgstr ""
+
+#~ msgid "Outbound (before: red, after: blue)"
+#~ msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid "No complete outbound route comparison is available."
+msgstr ""
+
+#~ msgid "Inbound (before: orange, after: teal)"
+#~ msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid "No complete inbound route comparison is available."
+msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+#: src/ImpactOneDestinationMode.svelte
+#: src/ImpactOneDestinationMode.svelte
+#: src/ImpactOneDestinationMode.svelte
+#: src/ImpactOneDestinationMode.svelte
+msgid "Unavailable"
+msgstr ""
+
+#. placeholder {0}: props.outbound_available ? (props.outbound_time_ratio?.toFixed(1) ?? "Unavailable") : "Unavailable"
+#: src/ImpactOneDestinationMode.svelte
+msgid "Outbound time ratio: {0}"
+msgstr ""
+
+#. placeholder {0}: props.inbound_available ? (props.inbound_time_ratio?.toFixed(1) ?? "Unavailable") : "Unavailable"
+#: src/ImpactOneDestinationMode.svelte
+msgid "Inbound time ratio: {0}"
+msgstr ""
+
+#~ msgid ""
+#~ "Press <0>R</0> to toggle Outbound/Inbound; in Both mode, it switches to\n"
+#~ "Outbound. Drag the pin to move the destination."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Another concern during public consultations is the effect on residents\n"
+#~ "within an LTN who drive. Previously they may have taken a shortcut\n"
+#~ "through the neighbourhood to visit the city centre, but a new filter\n"
+#~ "might make their journey slightly more inconvenient. You can use a tool\n"
+#~ "to explore the change in journey times starting from everywhere in the\n"
+#~ "neighbourhood going to one destination, designated by the orange X.\n"
+#~ "Choose Outbound to see journeys from each street to the X, or Inbound to\n"
+#~ "see journeys from the X to each street; one-way streets can make these\n"
+#~ "journeys different. Both shows the mean of the two directional time\n"
+#~ "ratios on the map, with unavailable comparisons shown neutrally. Press R\n"
+#~ "to switch between Outbound and Inbound; in Both mode, it switches to\n"
+#~ "Outbound."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Hovering on a street shows the journey before and after the changes.\n"
+#~ "Both mode shows separate route and time comparisons for each direction.\n"
+#~ "You can click a street to open its outbound or inbound journey in the\n"
+#~ "route tool and explore further."
+#~ msgstr ""
+
+#: src/user_guide/Page.svelte
+msgid ""
+"Hovering on a street shows the journey before and after the changes.\n"
+"Both mode shows separate route and time comparisons for each direction.\n"
+"Clicking a street keeps you in this analysis mode."
+msgstr ""
+
+#~ msgid "Inbound (before: orange, after: green)"
+#~ msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid "Press <0>R</0> to switch which direction is drawn on top."
+msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid "Press <0>R</0> to toggle Outbound/Inbound."
+msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid "<0/> Drag the pin to move the destination."
+msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid "Mode <0><0>Outbound / Inbound</0> <1>Both</1></0>"
+msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+#: src/ImpactOneDestinationMode.svelte
+msgid "- on top"
+msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid "Outbound (before: red, after: blue) <0/>"
+msgstr ""
+
+#: src/ImpactOneDestinationMode.svelte
+msgid "Inbound (before: orange, after: green) <0/>"
 msgstr ""
 
 #: src/user_guide/Page.svelte
@@ -2653,8 +2784,10 @@ msgid ""
 "might make their journey slightly more inconvenient. You can use a tool\n"
 "to explore the change in journey times starting from everywhere in the\n"
 "neighbourhood going to one destination, designated by the orange X.\n"
-"Starting a journey from most streets isn’t affected by new filters, but\n"
-"a few streets are coloured red. Press R to reverse the direction and\n"
+"Choose Outbound to see journeys from each street to the X, or Inbound to\n"
 "see journeys from the X to each street; one-way streets can make these\n"
-"journeys different."
+"journeys different. Both shows the mean of the two directional time\n"
+"ratios on the map, with unavailable comparisons shown neutrally. Press R\n"
+"to switch between Outbound and Inbound. In Both mode, press R to switch\n"
+"which direction is drawn on top."
 msgstr ""

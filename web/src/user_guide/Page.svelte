@@ -444,16 +444,18 @@
         might make their journey slightly more inconvenient. You can use a tool
         to explore the change in journey times starting from everywhere in the
         neighbourhood going to one destination, designated by the orange X.
-        Starting a journey from most streets isn’t affected by new filters, but
-        a few streets are coloured red. Press R to reverse the direction and see
-        journeys from the X to each street; one-way streets can make these
-        journeys different.
+        Choose Outbound to see journeys from each street to the X, or Inbound to
+        see journeys from the X to each street; one-way streets can make these
+        journeys different. Both shows the mean of the two directional time
+        ratios on the map, with unavailable comparisons shown neutrally. Press R
+        to switch between Outbound and Inbound. In Both mode, press R to switch
+        which direction is drawn on top.
       </p>
       <img alt="" src={image27} />
       <p>
-        Hovering on one of the streets shows the journey before and after the
-        changes. You can click any of these to open in the route tool and
-        explore further.
+        Hovering on a street shows the journey before and after the changes.
+        Both mode shows separate route and time comparisons for each direction.
+        Clicking a street keeps you in this analysis mode.
       </p>
       <img alt="" src={image28} />
 

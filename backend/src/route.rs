@@ -463,7 +463,7 @@ impl Route {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{osm_tests::load_osm_xml, FilterKind};
+    use crate::{osm_tests::load_osm_xml, FilterKind, ImpactDirection};
     use geo::line_measures::InterpolatableLine;
     use geojson::GeoJson;
 
@@ -572,44 +572,86 @@ mod tests {
     fn impact_to_one_destination_reverses_one_way_routes() {
         let mut map = load_osm_xml("two_crossing_one_ways");
         let destination = map
-            .intersections
-            .iter()
-            .max_by_key(|intersection| intersection.roads.len())
+            .get_r(r(3))
+            .linestring
+            .point_at_ratio_from_start(&Euclidean, 0.5)
             .unwrap()
-            .point
             .0;
-        let roads: Vec<_> = map.roads.iter().map(|road| road.id).collect();
+        let outbound =
+            map.impact_to_one_destination(destination, vec![r(0)], ImpactDirection::Outbound);
+        let inbound =
+            map.impact_to_one_destination(destination, vec![r(0)], ImpactDirection::Inbound);
+        let both = map.impact_to_one_destination(destination, vec![r(0)], ImpactDirection::Both);
 
-        let to_destination = map.impact_to_one_destination(destination, roads.clone(), false);
-        let from_destination = map.impact_to_one_destination(destination, roads, true);
-        let road_midpoints = |routes: &geojson::FeatureCollection| {
-            let mut points: Vec<_> = routes
-                .features
-                .iter()
-                .map(|feature| {
-                    (
-                        feature
-                            .property("pt1_x")
-                            .unwrap()
-                            .as_f64()
-                            .unwrap()
-                            .to_bits(),
-                        feature
-                            .property("pt1_y")
-                            .unwrap()
-                            .as_f64()
-                            .unwrap()
-                            .to_bits(),
-                    )
-                })
-                .collect();
-            points.sort_unstable();
-            points
-        };
+        assert_eq!(outbound.features.len(), 1);
+        assert_eq!(inbound.features.len(), 1);
+        assert_eq!(
+            outbound.features[0]
+                .property("outbound_available")
+                .unwrap()
+                .as_bool(),
+            Some(true)
+        );
+        assert!(outbound.features[0]
+            .property("outbound_time_ratio")
+            .is_some());
+        assert_eq!(
+            inbound.features[0]
+                .property("inbound_available")
+                .unwrap()
+                .as_bool(),
+            Some(false)
+        );
+        assert_eq!(
+            both.features[0]
+                .property("outbound_available")
+                .unwrap()
+                .as_bool(),
+            Some(true)
+        );
+        assert_eq!(
+            both.features[0]
+                .property("inbound_available")
+                .unwrap()
+                .as_bool(),
+            Some(false)
+        );
+        assert!(both.features[0].property("time_ratio").is_none());
+    }
 
-        assert_ne!(
-            road_midpoints(&to_destination),
-            road_midpoints(&from_destination)
+    #[test]
+    fn impact_to_one_destination_averages_available_direction_ratios() {
+        let mut map = load_osm_xml("simple_four_way_intersection");
+        let destination = map
+            .get_r(r(3))
+            .linestring
+            .point_at_ratio_from_start(&Euclidean, 0.5)
+            .unwrap()
+            .0;
+        let both = map.impact_to_one_destination(destination, vec![r(0)], ImpactDirection::Both);
+        let feature = &both.features[0];
+
+        assert_eq!(
+            feature.property("outbound_available").unwrap().as_bool(),
+            Some(true)
+        );
+        assert_eq!(
+            feature.property("inbound_available").unwrap().as_bool(),
+            Some(true)
+        );
+        let outbound_ratio = feature
+            .property("outbound_time_ratio")
+            .unwrap()
+            .as_f64()
+            .unwrap();
+        let inbound_ratio = feature
+            .property("inbound_time_ratio")
+            .unwrap()
+            .as_f64()
+            .unwrap();
+        assert_eq!(
+            feature.property("time_ratio").unwrap().as_f64(),
+            Some((outbound_ratio + inbound_ratio) / 2.0)
         );
     }
 
