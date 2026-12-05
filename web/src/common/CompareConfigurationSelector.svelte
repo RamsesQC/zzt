@@ -5,13 +5,15 @@
     currentProjectID,
     mutationCounter,
     projectStorage,
+    savedConfigurationMutation,
   } from "../stores";
 
-  let savedConfigurations = $derived(
-    $currentProjectID
+  let savedConfigurations = $derived.by(() => {
+    $savedConfigurationMutation;
+    return $currentProjectID
       ? $projectStorage.savedConfigurations($currentProjectID)
-      : [],
-  );
+      : [];
+  });
   let selectedConfiguration = $derived(
     $currentProjectID &&
       $comparisonConfiguration?.projectID == $currentProjectID

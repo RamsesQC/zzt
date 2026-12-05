@@ -2,7 +2,6 @@ import type { Feature, MultiPolygon, Polygon } from "geojson";
 import { RouteTool } from "route-snapper-ts";
 import { fetchWithProgress } from "svelte-utils";
 import { emptyGeojson } from "svelte-utils/map";
-import { overpassQueryForPolygon } from "svelte-utils/overpass";
 import { get, writable, type Writable } from "svelte/store";
 import { refreshLoadingScreen, safeFetch } from "../common";
 import { routeTool } from "../common/draw_area/stores";
@@ -19,6 +18,11 @@ import {
   projectStorage,
 } from "../stores";
 import { Backend } from "../wasm";
+import {
+  loadOrFetchOsmSnapshot,
+  osmSnapshotStorage,
+  type OsmSnapshot,
+} from "./osmSnapshot";
 
 export let loadingMessage = writable("");
 export let loadingProgress: Writable<number | null> = writable(null);
@@ -27,11 +31,18 @@ export let loadingProgress: Writable<number | null> = writable(null);
  * Loads an existing project by its ID. Changes loadingMessage and
  * loadingProgress stores along the way.
  */
-export async function loadProject(projectID: ProjectID) {
+export async function loadProject(projectID: ProjectID): Promise<boolean> {
   let project = get(projectStorage).project(projectID);
+  let succeeded = false;
   try {
     console.time("get input files");
-    let { osmBuffer, boundary, mapModelBuffer } = await getInputFiles(project);
+    let {
+      osmBuffer,
+      boundary,
+      mapModelBuffer,
+      cacheWarning,
+      uncachedSnapshot,
+    } = await getInputFiles(projectID, project);
     console.timeEnd("get input files");
     loadingMessage.set("Download finished, setting up project");
     // TODO The animation won't work, because we block the UI thread below
@@ -55,6 +66,31 @@ export async function loadProject(projectID: ProjectID) {
     currentProjectID.set(projectID);
     console.timeEnd("load");
     afterProjectLoaded(projectID);
+    while (
+      uncachedSnapshot &&
+      cacheWarning &&
+      window.confirm(
+        `The project opened, but its OSM data could not be cached locally. Retry saving the snapshot?\n\n${cacheWarning}`,
+      )
+    ) {
+      try {
+        await osmSnapshotStorage.put(
+          projectID,
+          uncachedSnapshot.bytes,
+          uncachedSnapshot.metadata,
+        );
+        cacheWarning = undefined;
+        uncachedSnapshot = undefined;
+      } catch (error) {
+        cacheWarning = error instanceof Error ? error.message : String(error);
+      }
+    }
+    if (cacheWarning) {
+      window.alert(
+        `The project opened, but its OSM data could not be cached locally. Reopening may require another Overpass request.\n\n${cacheWarning}`,
+      );
+    }
+    succeeded = true;
   } catch (err) {
     window.alert(`Couldn't open project: ${err}`);
     currentProjectID.set(undefined);
@@ -62,16 +98,22 @@ export async function loadProject(projectID: ProjectID) {
 
   loadingMessage.set("");
   loadingProgress.set(null);
+  return succeeded;
 }
 
 // Returns input needed to set up the LTN backend, either from pre-hosted files
 // or from Overpass.
-async function getInputFiles(project: ProjectFeatureCollection): Promise<{
+async function getInputFiles(
+  projectID: ProjectID,
+  project: ProjectFeatureCollection,
+): Promise<{
   // Either these two are present
   osmBuffer?: Uint8Array<ArrayBufferLike>;
   boundary?: Feature<Polygon | MultiPolygon>;
   // Or this one
   mapModelBuffer?: Uint8Array<ArrayBufferLike>;
+  cacheWarning?: string;
+  uncachedSnapshot?: OsmSnapshot;
 }> {
   if (project.app_focus == "cnt") {
     let mapModelBuffer = await download(
@@ -95,15 +137,21 @@ async function getInputFiles(project: ProjectFeatureCollection): Promise<{
 
     return { osmBuffer, boundary };
   } else {
-    loadingMessage.set("Grabbing OSM data from Overpass");
-    loadingProgress.set(100);
     let boundary = project.features.find(
       (f: Feature) => f.properties!.kind == "study_area_boundary",
     ) as Feature<Polygon | MultiPolygon>;
-    let resp = await safeFetch(overpassQueryForPolygon(boundary));
-    // @ts-expect-error TODO The return types are probably wrong
-    let osmBuffer = (await resp.arrayBuffer()) as Uint8Array<ArrayBufferLike>;
-    return { osmBuffer, boundary };
+    if (!boundary) {
+      throw new Error("Custom project is missing its study-area boundary.");
+    }
+    const result = await loadOrFetchOsmSnapshot(projectID, boundary, {
+      onStatus: (message) => loadingMessage.set(message),
+    });
+    return {
+      osmBuffer: result.bytes,
+      boundary,
+      cacheWarning: result.cacheWarning,
+      uncachedSnapshot: result.uncachedSnapshot,
+    };
   }
 }
 

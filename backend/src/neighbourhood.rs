@@ -459,6 +459,10 @@ impl Neighbourhood {
                 return None;
             }
 
+            if !map.is_in_driving_graph[r] {
+                return None;
+            }
+
             // Design choice: when we have a filter right at the entrance of a neighbourhood, it
             // creates its own little cell allowing access to just the very beginning of the
             // road. Let's not draw anything for that.
@@ -488,7 +492,7 @@ impl Neighbourhood {
                     .expect("non-empty roads only");
                 euclidean_bearing(entry.end, entry.start)
             };
-            let cell_color = derived.render_cells.colors_per_border[&i];
+            let cell_color = *derived.render_cells.colors_per_border.get(&i)?;
             Some(BorderEntry {
                 geometry: intersection.point,
                 bearing_upon_entry,
@@ -503,6 +507,94 @@ fn is_road_mostly_inside(line_string: &LineString, polygon: &Polygon) -> bool {
     let clipped = polygon.clip(&MultiLineString(vec![line_string.clone()]), invert);
     let ratio_inside = Euclidean.length(&clipped) / Euclidean.length(line_string);
     ratio_inside > 0.99
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::osm_tests::load_osm_xml;
+
+    #[test]
+    fn excluding_only_road_at_border_does_not_break_neighbourhood_rendering() {
+        let mut map = load_osm_xml("simple_four_way_intersection");
+        let (intersection_id, roads) = {
+            let intersection = map
+                .intersections
+                .iter()
+                .max_by_key(|intersection| intersection.roads.len())
+                .unwrap();
+            (intersection.id, intersection.roads.clone())
+        };
+        assert_eq!(roads.len(), 4);
+        for (index, road) in roads.iter().enumerate() {
+            let should_be_main = index < 3;
+            if map.is_main_road[road] != should_be_main {
+                map.toggle_main_road(*road);
+            }
+        }
+
+        let mut min_x = f64::INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
+        for point in map.roads.iter().flat_map(|road| &road.linestring.0) {
+            min_x = min_x.min(point.x);
+            min_y = min_y.min(point.y);
+            max_x = max_x.max(point.x);
+            max_y = max_y.max(point.y);
+        }
+        let margin = 100.0;
+        let boundary = Polygon::new(
+            LineString::new(vec![
+                Coord {
+                    x: min_x - margin,
+                    y: min_y - margin,
+                },
+                Coord {
+                    x: max_x + margin,
+                    y: min_y - margin,
+                },
+                Coord {
+                    x: max_x + margin,
+                    y: max_y + margin,
+                },
+                Coord {
+                    x: min_x - margin,
+                    y: max_y + margin,
+                },
+                Coord {
+                    x: min_x - margin,
+                    y: min_y - margin,
+                },
+            ]),
+            vec![],
+        );
+        let boundary = NeighbourhoodBoundary::new(
+            NeighbourhoodDefinition {
+                geometry: boundary,
+                name: "test".to_string(),
+                waypoints: None,
+            },
+            None,
+        );
+        let mut neighbourhood = Neighbourhood::new(&map, boundary).unwrap();
+        let interior_roads: Vec<_> = map
+            .get_i(intersection_id)
+            .roads
+            .iter()
+            .filter(|road| neighbourhood.interior_roads.contains(*road))
+            .copied()
+            .collect();
+        assert_eq!(interior_roads.len(), 1);
+
+        map.toggle_driving_graph(interior_roads[0]);
+        neighbourhood.after_edit(&map);
+        let rendered = neighbourhood.to_gj(&map);
+
+        assert!(!rendered.features.iter().any(|feature| {
+            feature.property("kind").and_then(|kind| kind.as_str()) == Some("border_entry")
+        }));
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]

@@ -32,14 +32,20 @@ You'll need:
 ### Faster local development
 
 The tool operates on fixed study areas, generated from clips of OSM data.
-Custom areas imported by the user are always retrieved from the Overpass API,
-with the latest OSM data. For speed and for deterministic tests, there are also
-"built-in" study areas, consisting of pre-clipped osm.pbf files that do not
-automatically use the latest OSM data. These are manually managed and hosted by
-Dustin on assets.od2net.org and assets.cnt.scot.
+Custom areas are retrieved from Overpass when first imported. Their OSM
+response is cached in browser IndexedDB and reused when reopening that project;
+older projects fetch once on their next successful open. The local cache is not
+included in GeoJSON project exports. For speed and deterministic tests, there
+are also "built-in" study areas, consisting of pre-clipped osm.pbf files that
+do not automatically use the latest OSM data. These are manually managed and
+hosted by Dustin on assets.od2net.org and assets.cnt.scot.
 
 If you're developing locally, you can cache assets locally by running
 `bin/download-local-dev-data.sh`.
+
+For the design and expected workflows, see [project-local OSM
+snapshots](./PROJECT_OSM_SNAPSHOTS.md) and [curated built-in
+areas](./BUILT_IN_AREAS.md).
 
 ### Translations
 

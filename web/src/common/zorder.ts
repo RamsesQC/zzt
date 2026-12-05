@@ -116,6 +116,8 @@ const layerZorder = [
   "before-edits-border-entries",
 
   "compare-route",
+  "impact-route-inbound",
+  "impact-route-outbound",
 
   "shortcuts",
   "shortcuts-focus",
@@ -175,6 +177,34 @@ const layerZorder = [
   "edit-polygon-vertices",
 ];
 
+let impactRouteTopDirection: "outbound" | "inbound" = "outbound";
+
+export function setImpactRouteLayerOrder(topDirection: "outbound" | "inbound") {
+  impactRouteTopDirection = topDirection;
+  let map = get(mapStore);
+  if (
+    !map?.getLayer("impact-route-outbound") ||
+    !map.getLayer("impact-route-inbound")
+  ) {
+    return;
+  }
+
+  const outboundId = "impact-route-outbound";
+  const inboundId = "impact-route-inbound";
+  const bottomId = topDirection == "outbound" ? inboundId : outboundId;
+  const topId = topDirection == "outbound" ? outboundId : inboundId;
+  const lastRouteIndex = Math.max(
+    layerZorder.indexOf(outboundId),
+    layerZorder.indexOf(inboundId),
+  );
+  const beforeId = layerZorder
+    .slice(lastRouteIndex + 1)
+    .find((id) => map.getLayer(id));
+
+  map.moveLayer(bottomId, beforeId);
+  map.moveLayer(topId, beforeId);
+}
+
 export function fixAllLayerOrderings() {
   let map = get(mapStore);
   if (!map) {
@@ -199,4 +229,5 @@ export function fixAllLayerOrderings() {
       map.moveLayer(layer, beforeId);
     }
   }
+  setImpactRouteLayerOrder(impactRouteTopDirection);
 }

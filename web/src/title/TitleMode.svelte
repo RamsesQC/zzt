@@ -29,6 +29,7 @@
   import ChooseArea from "./ChooseArea.svelte";
   import { loadingMessage, loadingProgress, loadProject } from "./loader";
   import LoadSavedProject from "./LoadSavedProject.svelte";
+  import { osmSnapshotStorage } from "./osmSnapshot";
 
   let { wasmReady }: { wasmReady: boolean } = $props();
 
@@ -83,14 +84,27 @@
     }
   }
 
-  function deleteProject(projectID: ProjectID, projectName: string) {
+  async function deleteProject(projectID: ProjectID, projectName: string) {
     if (
       window.confirm(
-        `Really delete project ${projectName}? You can't undo this.`,
+        `Really delete project ${projectName} and its local OSM snapshot? You can't undo this.`,
       )
     ) {
-      $projectStorage.removeProject(projectID);
+      try {
+        $projectStorage.removeProject(projectID);
+      } catch (error) {
+        window.alert(`Couldn't delete project: ${error}`);
+        return;
+      }
+
       studyAreas = $projectStorage.studyAreaProjects();
+      try {
+        await osmSnapshotStorage.delete(projectID);
+      } catch (error) {
+        window.alert(
+          `The project was deleted, but its local OSM snapshot could not be removed: ${error}`,
+        );
+      }
     }
   }
 
@@ -125,8 +139,9 @@
   }
 
   async function openProject(projectID: ProjectID) {
-    await loadProject(projectID);
-    $mode = { mode: "pick-neighbourhood" };
+    if (await loadProject(projectID)) {
+      $mode = { mode: "pick-neighbourhood" };
+    }
   }
 </script>
 

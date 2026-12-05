@@ -19,6 +19,33 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use utils::{buffer_aabb, osm2graph, Mercator, Tags};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ImpactDirection {
+    Outbound,
+    Inbound,
+    Both,
+}
+
+fn add_route_comparison_properties(
+    feature: &mut Feature,
+    direction: &str,
+    comparison: Option<(f64, f64, f64, f64)>,
+) -> Option<f64> {
+    feature.set_property(format!("{direction}_available"), comparison.is_some());
+    let Some((distance_before, time_before, distance_after, time_after)) = comparison else {
+        return None;
+    };
+
+    feature.set_property(format!("{direction}_distance_before"), distance_before);
+    feature.set_property(format!("{direction}_time_before"), time_before);
+    feature.set_property(format!("{direction}_distance_after"), distance_after);
+    feature.set_property(format!("{direction}_time_after"), time_after);
+
+    let time_ratio = time_after / time_before;
+    feature.set_property(format!("{direction}_time_ratio"), time_ratio);
+    Some(time_ratio)
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct MapModel {
     pub roads: Vec<Road>,
@@ -1239,53 +1266,55 @@ impl MapModel {
 
     pub fn impact_to_one_destination(
         &mut self,
-        pt2: Coord,
-        from: Vec<RoadID>,
+        destination: Coord,
+        roads: Vec<RoadID>,
+        direction: ImpactDirection,
     ) -> FeatureCollection {
-        // main_road_penalty doesn't seem relevant for this question
         self.rebuild_router(1.0);
 
         let router_input_before = self.router_input_comparison();
         let router_input_after = self.router_input_after();
 
-        // From every road, calculate the route before and after to the one destination
         let mut features = Vec::new();
         let mut highest_time_ratio: f64 = 1.0;
-        for r in from {
+        for r in roads {
             let road = self.get_r(r);
             let pt1 = road
                 .linestring
                 .point_at_ratio_from_start(&Euclidean, 0.5)
                 .unwrap()
                 .into();
+            let outbound = if matches!(direction, ImpactDirection::Outbound | ImpactDirection::Both)
+            {
+                self.route_comparison(&router_input_before, &router_input_after, pt1, destination)
+            } else {
+                None
+            };
+            let inbound = if matches!(direction, ImpactDirection::Inbound | ImpactDirection::Both) {
+                self.route_comparison(&router_input_before, &router_input_after, destination, pt1)
+            } else {
+                None
+            };
 
-            // TODO How to handle missing one or both routes missing?
-            if let (Some(before), Some(after)) = (
-                self.router_before_with_penalty
-                    .as_ref()
-                    .unwrap()
-                    .route_from_points(&router_input_before, pt1, pt2),
-                self.router_after.as_ref().unwrap().route_from_points(
-                    &router_input_after,
-                    pt1,
-                    pt2,
-                ),
-            ) {
-                let from_pt = self.mercator.pt_to_wgs84(pt1);
-                let (distance_before, time_before) = before.get_distance_and_time(self);
-                let (distance_after, time_after) = after.get_distance_and_time(self);
+            let mut f = self.mercator.to_wgs84_gj(&road.linestring);
+            let point = self.mercator.pt_to_wgs84(pt1);
+            f.set_property("pt1_x", point.x);
+            f.set_property("pt1_y", point.y);
+            let outbound_ratio = add_route_comparison_properties(&mut f, "outbound", outbound);
+            let inbound_ratio = add_route_comparison_properties(&mut f, "inbound", inbound);
 
-                let mut f = self.mercator.to_wgs84_gj(&road.linestring);
-                f.set_property("distance_before", distance_before);
-                f.set_property("distance_after", distance_after);
-                f.set_property("time_before", time_before);
-                f.set_property("time_after", time_after);
-                f.set_property("pt1_x", from_pt.x);
-                f.set_property("pt1_y", from_pt.y);
-                features.push(f);
-
-                highest_time_ratio = highest_time_ratio.max(time_after / time_before);
+            let time_ratio = match direction {
+                ImpactDirection::Outbound => outbound_ratio,
+                ImpactDirection::Inbound => inbound_ratio,
+                ImpactDirection::Both => outbound_ratio
+                    .zip(inbound_ratio)
+                    .map(|(outbound, inbound)| (outbound + inbound) / 2.0),
+            };
+            if let Some(time_ratio) = time_ratio {
+                f.set_property("time_ratio", time_ratio);
+                highest_time_ratio = highest_time_ratio.max(time_ratio);
             }
+            features.push(f);
         }
 
         FeatureCollection {
@@ -1300,6 +1329,28 @@ impl MapModel {
                 .clone(),
             ),
         }
+    }
+
+    fn route_comparison(
+        &self,
+        router_input_before: &impl RouterInput,
+        router_input_after: &impl RouterInput,
+        start: Coord,
+        end: Coord,
+    ) -> Option<(f64, f64, f64, f64)> {
+        let before = self
+            .router_before_with_penalty
+            .as_ref()
+            .unwrap()
+            .route_from_points(router_input_before, start, end)?;
+        let after = self.router_after.as_ref().unwrap().route_from_points(
+            router_input_after,
+            start,
+            end,
+        )?;
+        let (distance_before, time_before) = before.get_distance_and_time(self);
+        let (distance_after, time_after) = after.get_distance_and_time(self);
+        Some((distance_before, time_before, distance_after, time_after))
     }
 
     /// Return a polygon covering the world, minus a hole for the study area boundary, in WGS84

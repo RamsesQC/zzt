@@ -190,6 +190,24 @@ describe("ProjectStorage", () => {
       ]);
     });
 
+    it("preserves the restored configuration when the active project is saved", () => {
+      const { projectStorage } = mockProjectStorage();
+      const projectID = projectStorage.createEmptyProject(
+        "Project Name",
+        "TestArea",
+      );
+      const snapshot = projectStorage.project(projectID);
+
+      projectStorage.saveConfiguration(projectID, "Plan A", snapshot);
+      projectStorage.setActiveConfiguration(projectID, "Plan A");
+      projectStorage.saveProject(projectID, {
+        ...snapshot,
+        project_name: "Updated project",
+      });
+
+      expect(projectStorage.activeConfiguration(projectID)).toBe("Plan A");
+    });
+
     it("rejects empty and duplicate configuration names", () => {
       const { projectStorage } = mockProjectStorage();
       const projectID = projectStorage.createEmptyProject(
@@ -205,6 +223,72 @@ describe("ProjectStorage", () => {
       expect(() =>
         projectStorage.saveConfiguration(projectID, " plan a ", snapshot),
       ).toThrow("Configuration name already exists: plan a");
+    });
+
+    it("updates a saved configuration without changing its name", () => {
+      const { projectStorage } = mockProjectStorage();
+      const projectID = projectStorage.createEmptyProject(
+        "Project Name",
+        "TestArea",
+      );
+      const originalSnapshot = projectStorage.project(projectID);
+      const updatedSnapshot = {
+        ...originalSnapshot,
+        project_name: "Updated snapshot",
+      };
+
+      projectStorage.saveConfiguration(projectID, "Plan A", originalSnapshot);
+      projectStorage.saveConfiguration(projectID, "Plan B", originalSnapshot);
+      projectStorage.updateConfiguration(projectID, "Plan A", updatedSnapshot);
+
+      expect(projectStorage.savedConfigurations(projectID)).toEqual([
+        { name: "Plan A", snapshot: updatedSnapshot },
+        { name: "Plan B", snapshot: originalSnapshot },
+      ]);
+    });
+
+    it("renames a saved configuration and rejects empty or duplicate names", () => {
+      const { projectStorage } = mockProjectStorage();
+      const projectID = projectStorage.createEmptyProject(
+        "Project Name",
+        "TestArea",
+      );
+      const snapshot = projectStorage.project(projectID);
+
+      projectStorage.saveConfiguration(projectID, "Plan A", snapshot);
+      projectStorage.saveConfiguration(projectID, "Plan B", snapshot);
+      projectStorage.setActiveConfiguration(projectID, "Plan A");
+      projectStorage.renameConfiguration(projectID, "Plan A", "  New Plan  ");
+
+      expect(
+        projectStorage.savedConfigurations(projectID).map((c) => c.name),
+      ).toEqual(["New Plan", "Plan B"]);
+      expect(projectStorage.activeConfiguration(projectID)).toBe("New Plan");
+      expect(() =>
+        projectStorage.renameConfiguration(projectID, "New Plan", "  "),
+      ).toThrow("Configuration name cannot be empty.");
+      expect(() =>
+        projectStorage.renameConfiguration(projectID, "New Plan", " plan b "),
+      ).toThrow("Configuration name already exists: plan b");
+    });
+
+    it("removes a saved configuration and rejects missing names", () => {
+      const { projectStorage } = mockProjectStorage();
+      const projectID = projectStorage.createEmptyProject(
+        "Project Name",
+        "TestArea",
+      );
+      const snapshot = projectStorage.project(projectID);
+
+      projectStorage.saveConfiguration(projectID, "Plan A", snapshot);
+      projectStorage.setActiveConfiguration(projectID, "Plan A");
+      projectStorage.removeConfiguration(projectID, "Plan A");
+
+      expect(projectStorage.savedConfigurations(projectID)).toEqual([]);
+      expect(projectStorage.activeConfiguration(projectID)).toBeUndefined();
+      expect(() =>
+        projectStorage.removeConfiguration(projectID, "Plan A"),
+      ).toThrow("Configuration not found: Plan A");
     });
   });
 

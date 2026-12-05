@@ -293,18 +293,32 @@ export class Backend {
     );
   }
 
-  impactToOneDestination(pt: LngLat): FeatureCollection<
+  impactToOneDestination(
+    pt: LngLat,
+    direction: ImpactDirection,
+  ): FeatureCollection<
     LineString,
     {
-      distance_before: number;
-      distance_after: number;
-      time_before: number;
-      time_after: number;
       pt1_x: number;
       pt1_y: number;
+      time_ratio?: number;
+      outbound_available: boolean;
+      outbound_distance_before?: number;
+      outbound_distance_after?: number;
+      outbound_time_before?: number;
+      outbound_time_after?: number;
+      outbound_time_ratio?: number;
+      inbound_available: boolean;
+      inbound_distance_before?: number;
+      inbound_distance_after?: number;
+      inbound_time_before?: number;
+      inbound_time_after?: number;
+      inbound_time_ratio?: number;
     }
   > & { highest_time_ratio: number } {
-    return JSON.parse(this.inner.impactToOneDestination(pt.lng, pt.lat));
+    return JSON.parse(
+      this.inner.impactToOneDestination(pt.lng, pt.lat, direction),
+    );
   }
 
   predictImpact(fastSample: boolean): Impact {
@@ -477,6 +491,8 @@ export interface MetricBuckets {
   collision_density: number[];
   poi_density: number[];
 }
+
+export type ImpactDirection = "outbound" | "inbound" | "both";
 
 export type TurnRestrictions = FeatureCollection<
   Point,

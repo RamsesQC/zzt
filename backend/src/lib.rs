@@ -5,8 +5,8 @@ extern crate log;
 
 pub use self::cells::Cell;
 pub use self::map_model::{
-    FilterKind, Intersection, IntersectionID, MapModel, ModalFilter, Position, Road, RoadID,
-    TravelFlow,
+    FilterKind, ImpactDirection, Intersection, IntersectionID, MapModel, ModalFilter, Position,
+    Road, RoadID, TravelFlow,
 };
 pub use self::neighbourhood::{Neighbourhood, NeighbourhoodBoundary, NeighbourhoodDefinition};
 use self::render_cells::RenderCells;
@@ -590,14 +590,24 @@ impl LTN {
 
     /// Returns GJ with a LineString per interior road
     #[wasm_bindgen(js_name = impactToOneDestination)]
-    pub fn impact_to_one_destination(&mut self, x: f64, y: f64) -> Result<String, JsValue> {
+    pub fn impact_to_one_destination(
+        &mut self,
+        x: f64,
+        y: f64,
+        direction: String,
+    ) -> Result<String, JsValue> {
+        let direction = match direction.as_str() {
+            "outbound" => ImpactDirection::Outbound,
+            "inbound" => ImpactDirection::Inbound,
+            "both" => ImpactDirection::Both,
+            _ => return Err(format!("Invalid impact direction: {direction}").into()),
+        };
         let pt = self.map.mercator.pt_to_mercator(Coord { x, y });
-        Ok(serde_json::to_string(
-            &self.map.impact_to_one_destination(
-                pt,
-                self.neighbourhood.as_ref().unwrap().editable_roads(),
-            ),
-        )
+        Ok(serde_json::to_string(&self.map.impact_to_one_destination(
+            pt,
+            self.neighbourhood.as_ref().unwrap().editable_roads(),
+            direction,
+        ))
         .map_err(err_to_js)?)
     }
 
