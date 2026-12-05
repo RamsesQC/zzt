@@ -61,6 +61,7 @@
   import {
     animateShortcuts,
     backend,
+    comparisonConfiguration,
     currentFilterType,
     currentNeighbourhoodName,
     currentProjectID,
@@ -74,6 +75,7 @@
     projectStorage,
     roadStyle,
     saveCurrentProject,
+    savedConfigurationMutation,
     showBeforeEdits,
     thickRoadsForShortcuts,
     useMetricUnits,
@@ -127,6 +129,17 @@
       ? $projectStorage.savedConfigurations($currentProjectID)
       : [];
   });
+  let activeConfigurationName = $derived.by(() => {
+    $savedConfigurationMutation;
+    return $currentProjectID
+      ? $projectStorage.activeConfiguration($currentProjectID)
+      : undefined;
+  });
+  let selectedConfiguration = $derived(
+    savedConfigurations.find(
+      (configuration) => configuration.name == selectedConfigurationName,
+    ),
+  );
 
   // TODO Will this run twice the first time?
   let gj = $state($backend!.renderNeighbourhood());
@@ -167,8 +180,101 @@
       $projectStorage.saveConfiguration(projectID, name, snapshot);
       savedConfigurations = $projectStorage.savedConfigurations(projectID);
       selectedConfigurationName = name.trim();
+      savedConfigurationMutation.update((count) => count + 1);
     } catch (err) {
       window.alert(`Couldn't save configuration: ${err}`);
+    }
+  }
+
+  function renameSelectedConfiguration() {
+    if (!selectedConfiguration) {
+      return;
+    }
+    const newName = window.prompt(
+      "Rename configuration",
+      selectedConfiguration.name,
+    );
+    if (newName == null) {
+      return;
+    }
+
+    try {
+      const projectID = $currentProjectID;
+      if (!projectID) {
+        throw new Error("No project is currently open.");
+      }
+      const oldName = selectedConfiguration.name;
+      const normalizedName = newName.trim();
+      $projectStorage.renameConfiguration(projectID, oldName, normalizedName);
+      selectedConfigurationName = normalizedName;
+      if (
+        $comparisonConfiguration?.projectID == projectID &&
+        $comparisonConfiguration.name == oldName
+      ) {
+        comparisonConfiguration.set({
+          projectID,
+          name: normalizedName,
+        });
+      }
+      savedConfigurations = $projectStorage.savedConfigurations(projectID);
+      savedConfigurationMutation.update((count) => count + 1);
+    } catch (err) {
+      window.alert(`Couldn't rename configuration: ${err}`);
+    }
+  }
+
+  function quickSaveSelectedConfiguration() {
+    if (!selectedConfiguration) {
+      return;
+    }
+
+    try {
+      const projectID = $currentProjectID;
+      if (!projectID) {
+        throw new Error("No project is currently open.");
+      }
+      $projectStorage.updateConfiguration(
+        projectID,
+        selectedConfiguration.name,
+        $backend!.toSavefile(),
+      );
+      savedConfigurations = $projectStorage.savedConfigurations(projectID);
+      savedConfigurationMutation.update((count) => count + 1);
+    } catch (err) {
+      window.alert(`Couldn't update configuration: ${err}`);
+    }
+  }
+
+  function deleteSelectedConfiguration() {
+    if (!selectedConfiguration) {
+      return;
+    }
+    if (
+      !window.confirm(
+        `Delete "${selectedConfiguration.name}"? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const projectID = $currentProjectID;
+      if (!projectID) {
+        throw new Error("No project is currently open.");
+      }
+      const deletedName = selectedConfiguration.name;
+      $projectStorage.removeConfiguration(projectID, deletedName);
+      if (
+        $comparisonConfiguration?.projectID == projectID &&
+        $comparisonConfiguration.name == deletedName
+      ) {
+        comparisonConfiguration.set(undefined);
+      }
+      selectedConfigurationName = "";
+      savedConfigurations = $projectStorage.savedConfigurations(projectID);
+      savedConfigurationMutation.update((count) => count + 1);
+    } catch (err) {
+      window.alert(`Couldn't delete configuration: ${err}`);
     }
   }
 
@@ -188,6 +294,10 @@
     }
 
     try {
+      const projectID = $currentProjectID;
+      if (!projectID) {
+        throw new Error("No project is currently open.");
+      }
       const neighbourhoodName = boundary.properties.name;
       const restoredBoundary =
         configuration.snapshot.features.find(
@@ -212,6 +322,8 @@
       $currentNeighbourhoodName = restoredNeighbourhoodName;
       $showBeforeEdits = false;
       action = { kind: "filter", freehand: false };
+      $projectStorage.setActiveConfiguration(projectID, configuration.name);
+      savedConfigurationMutation.update((count) => count + 1);
       $mutationCounter++;
       saveCurrentProject();
     } catch (err) {
@@ -540,7 +652,7 @@
         Save current configuration
       </button>
       <label>
-        Restore configuration:
+        Configuration:
         <select
           bind:value={selectedConfigurationName}
           disabled={savedConfigurations.length == 0}
@@ -551,6 +663,14 @@
           {/each}
         </select>
       </label>
+      <p>
+        Active configuration:
+        {#if activeConfigurationName}
+          {activeConfigurationName}
+        {:else}
+          None
+        {/if}
+      </p>
       <button
         class="outline"
         onclick={restoreNamedConfiguration}
@@ -558,6 +678,29 @@
       >
         Restore selected configuration
       </button>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+        <button
+          class="outline"
+          onclick={renameSelectedConfiguration}
+          disabled={!selectedConfiguration}
+        >
+          Rename selected
+        </button>
+        <button
+          class="outline"
+          onclick={quickSaveSelectedConfiguration}
+          disabled={!selectedConfiguration}
+        >
+          Quick save selected
+        </button>
+        <button
+          class="outline"
+          onclick={deleteSelectedConfiguration}
+          disabled={!selectedConfiguration}
+        >
+          Delete selected
+        </button>
+      </div>
     </div>
     <div class:edits-disabled={$showBeforeEdits}>
       <div

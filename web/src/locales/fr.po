@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-08-30T11:22:11.897Z\n"
-"PO-Revision-Date: 2026-12-05T22:38:51.158Z\n"
+"PO-Revision-Date: 2026-12-05T22:54:57.162Z\n"
 "Last-Translator: \n"
 "Language: fr\n"
 "Language-Team: \n"
@@ -1237,6 +1237,7 @@ msgid "Metric"
 msgstr ""
 
 #: src/prioritization/PrioritizationSelect.svelte
+#: src/edit/NeighbourhoodMode.svelte
 msgid "None"
 msgstr ""
 
@@ -2582,9 +2583,8 @@ msgstr ""
 msgid "Save current configuration"
 msgstr ""
 
-#: src/edit/NeighbourhoodMode.svelte
-msgid "Restore configuration: <0><0>Select a saved configuration</0> <1/></0>"
-msgstr ""
+#~ msgid "Restore configuration: <0><0>Select a saved configuration</0> <1/></0>"
+#~ msgstr ""
 
 #: src/edit/NeighbourhoodMode.svelte
 msgid "Restore selected configuration"
@@ -2841,4 +2841,36 @@ msgid ""
 "shows separate route comparisons and changes for each direction, plus\n"
 "their average change when both comparisons are available. Clicking a\n"
 "street keeps you in this analysis mode."
+msgstr ""
+
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Rename configuration"
+msgstr ""
+
+#. placeholder {0}: selectedConfiguration.name
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Delete \"{0}\"? This cannot be undone."
+msgstr ""
+
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Configuration: <0><0>Select a saved configuration</0> <1/></0>"
+msgstr ""
+
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Rename selected"
+msgstr ""
+
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Quick save selected"
+msgstr ""
+
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Delete selected"
+msgstr ""
+
+#~ msgid "Configuration: <0>(active)<0>Select a saved configuration</0> <1/></0>"
+#~ msgstr ""
+
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Active configuration: <0/>"
 msgstr ""

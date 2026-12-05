@@ -13,6 +13,7 @@ type ProjectFeatureCollectionData = FeatureCollection<
   study_area_name: StudyAreaName;
   app_focus: AppFocus;
   db_schema_version?: number;
+  active_configuration_name?: string | null;
 };
 
 export type SavedConfiguration = {
@@ -382,14 +383,18 @@ export class ProjectStorage {
     const projectToSave = { ...project };
 
     const existingProjectString = window.localStorage.getItem(key);
-    if (
-      existingProjectString &&
-      projectToSave.saved_configurations === undefined
-    ) {
+    if (existingProjectString) {
       const existingProject = JSON.parse(
         existingProjectString,
       ) as ProjectFeatureCollection;
-      projectToSave.saved_configurations = existingProject.saved_configurations;
+      if (projectToSave.saved_configurations === undefined) {
+        projectToSave.saved_configurations =
+          existingProject.saved_configurations;
+      }
+      if (projectToSave.active_configuration_name === undefined) {
+        projectToSave.active_configuration_name =
+          existingProject.active_configuration_name;
+      }
     }
 
     if (!projectToSave.study_area_name) {
@@ -402,6 +407,25 @@ export class ProjectStorage {
 
   savedConfigurations(projectID: ProjectID): SavedConfiguration[] {
     return this.project(projectID).saved_configurations ?? [];
+  }
+
+  activeConfiguration(projectID: ProjectID): string | undefined {
+    return this.project(projectID).active_configuration_name ?? undefined;
+  }
+
+  setActiveConfiguration(projectID: ProjectID, name: string | null) {
+    const project = this.project(projectID);
+    if (
+      name !== null &&
+      !(project.saved_configurations ?? []).some(
+        (configuration) => configuration.name == name,
+      )
+    ) {
+      throw new Error(`Configuration not found: ${name}`);
+    }
+
+    project.active_configuration_name = name;
+    this.saveProject(projectID, project);
   }
 
   saveConfiguration(
@@ -429,6 +453,77 @@ export class ProjectStorage {
       ...configurations,
       { name: normalizedName, snapshot },
     ];
+    this.saveProject(projectID, project);
+  }
+
+  updateConfiguration(
+    projectID: ProjectID,
+    name: string,
+    snapshot: ProjectFeatureCollection,
+  ) {
+    const project = this.project(projectID);
+    const configurations = project.saved_configurations ?? [];
+    const configurationIndex = configurations.findIndex(
+      (configuration) => configuration.name == name,
+    );
+    if (configurationIndex == -1) {
+      throw new Error(`Configuration not found: ${name}`);
+    }
+
+    project.saved_configurations = configurations.map((configuration, i) =>
+      i == configurationIndex ? { ...configuration, snapshot } : configuration,
+    );
+    this.saveProject(projectID, project);
+  }
+
+  renameConfiguration(projectID: ProjectID, name: string, newName: string) {
+    const normalizedName = newName.trim();
+    if (!normalizedName) {
+      throw new Error("Configuration name cannot be empty.");
+    }
+
+    const project = this.project(projectID);
+    const configurations = project.saved_configurations ?? [];
+    const configurationIndex = configurations.findIndex(
+      (configuration) => configuration.name == name,
+    );
+    if (configurationIndex == -1) {
+      throw new Error(`Configuration not found: ${name}`);
+    }
+    if (
+      configurations.some(
+        (configuration, i) =>
+          i != configurationIndex &&
+          configuration.name.toLowerCase() == normalizedName.toLowerCase(),
+      )
+    ) {
+      throw new Error(`Configuration name already exists: ${normalizedName}`);
+    }
+
+    project.saved_configurations = configurations.map((configuration, i) =>
+      i == configurationIndex
+        ? { ...configuration, name: normalizedName }
+        : configuration,
+    );
+    if (project.active_configuration_name == name) {
+      project.active_configuration_name = normalizedName;
+    }
+    this.saveProject(projectID, project);
+  }
+
+  removeConfiguration(projectID: ProjectID, name: string) {
+    const project = this.project(projectID);
+    const configurations = project.saved_configurations ?? [];
+    if (!configurations.some((configuration) => configuration.name == name)) {
+      throw new Error(`Configuration not found: ${name}`);
+    }
+
+    project.saved_configurations = configurations.filter(
+      (configuration) => configuration.name != name,
+    );
+    if (project.active_configuration_name == name) {
+      project.active_configuration_name = null;
+    }
     this.saveProject(projectID, project);
   }
 

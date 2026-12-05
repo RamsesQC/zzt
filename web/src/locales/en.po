@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-08-30T11:22:11.838Z\n"
-"PO-Revision-Date: 2026-12-05T22:38:51.151Z\n"
+"PO-Revision-Date: 2026-12-05T22:54:57.014Z\n"
 "Last-Translator: \n"
 "Language: en\n"
 "Language-Team: \n"
@@ -1301,6 +1301,7 @@ msgid "Metric"
 msgstr "Metric"
 
 #: src/prioritization/PrioritizationSelect.svelte
+#: src/edit/NeighbourhoodMode.svelte
 msgid "None"
 msgstr "None"
 
@@ -3069,9 +3070,8 @@ msgstr "Saved configurations"
 msgid "Save current configuration"
 msgstr "Save current configuration"
 
-#: src/edit/NeighbourhoodMode.svelte
-msgid "Restore configuration: <0><0>Select a saved configuration</0> <1/></0>"
-msgstr "Restore configuration: <0><0>Select a saved configuration</0> <1/></0>"
+#~ msgid "Restore configuration: <0><0>Select a saved configuration</0> <1/></0>"
+#~ msgstr "Restore configuration: <0><0>Select a saved configuration</0> <1/></0>"
 
 #: src/edit/NeighbourhoodMode.svelte
 msgid "Restore selected configuration"
@@ -3392,3 +3392,35 @@ msgstr ""
 "shows separate route comparisons and changes for each direction, plus\n"
 "their average change when both comparisons are available. Clicking a\n"
 "street keeps you in this analysis mode."
+
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Rename configuration"
+msgstr "Rename configuration"
+
+#. placeholder {0}: selectedConfiguration.name
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Delete \"{0}\"? This cannot be undone."
+msgstr "Delete \"{0}\"? This cannot be undone."
+
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Configuration: <0><0>Select a saved configuration</0> <1/></0>"
+msgstr "Configuration: <0><0>Select a saved configuration</0> <1/></0>"
+
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Rename selected"
+msgstr "Rename selected"
+
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Quick save selected"
+msgstr "Quick save selected"
+
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Delete selected"
+msgstr "Delete selected"
+
+#~ msgid "Configuration: <0>(active)<0>Select a saved configuration</0> <1/></0>"
+#~ msgstr "Configuration: <0>(active)<0>Select a saved configuration</0> <1/></0>"
+
+#: src/edit/NeighbourhoodMode.svelte
+msgid "Active configuration: <0/>"
+msgstr "Active configuration: <0/>"
