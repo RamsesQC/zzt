@@ -9,8 +9,9 @@ use crate::route::RouterInput;
 use crate::{od::DemandModel, Neighbourhood, Router};
 use anyhow::Result;
 use geo::{
-    line_measures::InterpolatableLine, Closest, ClosestPoint, Coord, Distance, Euclidean, Length,
-    LineLocatePoint, LineString, MultiPolygon, Point, Polygon,
+    line_measures::InterpolatableLine, BooleanOps, Closest, ClosestPoint, Coord, Distance,
+    Euclidean, Intersects, Length, LineLocatePoint, LineString, MultiLineString, MultiPolygon,
+    Point, Polygon,
 };
 use geojson::{Feature, FeatureCollection, GeoJson, Geometry, JsonValue};
 use rstar::{primitives::GeomWithData, RTree, AABB};
@@ -24,6 +25,261 @@ pub enum ImpactDirection {
     Outbound,
     Inbound,
     Both,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GatewayRouteStatus {
+    Comparable,
+    BecameUnreachable,
+    BecameReachable,
+    UnreachableInBoth,
+}
+
+#[derive(Clone, Copy, Serialize)]
+pub struct GatewayRouteMetrics {
+    pub distance_m: f64,
+    pub time_s: f64,
+}
+
+#[derive(Serialize)]
+pub struct GatewayDirectionComparison {
+    pub status: GatewayRouteStatus,
+    pub baseline: Option<GatewayRouteMetrics>,
+    pub comparison: Option<GatewayRouteMetrics>,
+    pub delta_distance_m: Option<f64>,
+    pub delta_time_s: Option<f64>,
+}
+
+#[derive(Serialize)]
+pub struct GatewayPairResult {
+    pub segment_id: String,
+    pub segment_road: usize,
+    pub gateway_id: String,
+    pub gateway_road: usize,
+    pub segment_length_m: f64,
+    pub outbound: GatewayDirectionComparison,
+    pub inbound: GatewayDirectionComparison,
+    pub combined_delta_distance_m: Option<f64>,
+    pub combined_delta_time_s: Option<f64>,
+}
+
+#[derive(Serialize)]
+pub struct GatewaySegmentSummary {
+    pub segment_id: String,
+    pub segment_road: usize,
+    pub center: [f64; 2],
+    pub length_m: f64,
+    pub outbound: GatewayAggregate,
+    pub inbound: GatewayAggregate,
+    pub combined: GatewayAggregate,
+}
+
+#[derive(Serialize)]
+pub struct GatewayRoadSummary {
+    pub gateway_id: String,
+    pub gateway_road: usize,
+    pub center: [f64; 2],
+    pub outbound: GatewayAggregate,
+    pub inbound: GatewayAggregate,
+    pub combined: GatewayAggregate,
+}
+
+#[derive(Serialize)]
+pub struct GatewayAggregate {
+    pub mean_delta_distance_m: Option<f64>,
+    pub mean_delta_time_s: Option<f64>,
+    pub comparable_pairs: usize,
+    pub eligible_pairs: usize,
+    pub pair_coverage: Option<f64>,
+    pub length_weighted_coverage: Option<f64>,
+}
+
+#[derive(Default, Serialize)]
+pub struct GatewayStatusCounts {
+    pub comparable: usize,
+    pub became_unreachable: usize,
+    pub became_reachable: usize,
+    pub unreachable_in_both: usize,
+}
+
+#[derive(Serialize)]
+pub struct GatewayAnalysisSummary {
+    pub outbound: GatewayAggregate,
+    pub inbound: GatewayAggregate,
+    pub combined: GatewayAggregate,
+    pub outbound_status_counts: GatewayStatusCounts,
+    pub inbound_status_counts: GatewayStatusCounts,
+}
+
+#[derive(Serialize)]
+pub struct GatewayAnalysisResult {
+    pub segments: Vec<GatewaySegmentSummary>,
+    pub gateways: Vec<GatewayRoadSummary>,
+    pub pairs: Vec<GatewayPairResult>,
+    pub summary: GatewayAnalysisSummary,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+pub struct GatewayRoadPosition {
+    pub road_id: usize,
+    pub percent_along: f64,
+    pub center: [f64; 2],
+}
+
+struct GatewayRoadAnchor {
+    road: RoadID,
+    percent_along: f64,
+    center: Coord,
+    length_m: f64,
+}
+
+impl GatewayStatusCounts {
+    fn add(&mut self, status: GatewayRouteStatus) {
+        match status {
+            GatewayRouteStatus::Comparable => self.comparable += 1,
+            GatewayRouteStatus::BecameUnreachable => self.became_unreachable += 1,
+            GatewayRouteStatus::BecameReachable => self.became_reachable += 1,
+            GatewayRouteStatus::UnreachableInBoth => self.unreachable_in_both += 1,
+        }
+    }
+}
+
+fn road_anchor(map: &MapModel, boundary: &Polygon, road: RoadID) -> Option<(Coord, f64, f64)> {
+    let clipped = boundary.clip(
+        &MultiLineString(vec![map.get_r(road).linestring.clone()]),
+        false,
+    );
+    let length_m = Euclidean.length(&clipped);
+    if !length_m.is_finite() || length_m <= 0.0 {
+        return None;
+    }
+
+    let mut remaining = length_m / 2.0;
+    for line in &clipped.0 {
+        let line_length = Euclidean.length(line);
+        if line_length <= 0.0 {
+            continue;
+        }
+        if remaining <= line_length {
+            let point = line.point_at_ratio_from_start(&Euclidean, remaining / line_length)?;
+            let percent_along = map.get_r(road).linestring.line_locate_point(&point)?;
+            return Some((point.into(), length_m, percent_along));
+        }
+        remaining -= line_length;
+    }
+    None
+}
+
+fn compare_line_strings(a: &LineString, b: &LineString) -> std::cmp::Ordering {
+    for (a_coord, b_coord) in a.0.iter().zip(&b.0) {
+        let ordering = a_coord
+            .x
+            .total_cmp(&b_coord.x)
+            .then_with(|| a_coord.y.total_cmp(&b_coord.y));
+        if !ordering.is_eq() {
+            return ordering;
+        }
+    }
+    a.0.len().cmp(&b.0.len())
+}
+
+fn coord_to_wgs84_array(map: &MapModel, coord: Coord) -> [f64; 2] {
+    let point = map.mercator.pt_to_wgs84(coord);
+    [point.x, point.y]
+}
+
+fn route_metrics(
+    router: &Router,
+    router_input: &impl RouterInput,
+    start: Position,
+    end: Position,
+    map: &MapModel,
+) -> Option<GatewayRouteMetrics> {
+    if start == end {
+        return router_input
+            .is_in_driving_graph(start.road)
+            .then_some(GatewayRouteMetrics {
+                distance_m: 0.0,
+                time_s: 0.0,
+            });
+    }
+
+    let route = router.route_from_positions(router_input, start, end)?;
+    let (distance_m, time_s) = route.get_distance_and_time(map);
+    Some(GatewayRouteMetrics { distance_m, time_s })
+}
+
+fn gateway_direction_comparison(
+    baseline: Option<GatewayRouteMetrics>,
+    comparison: Option<GatewayRouteMetrics>,
+) -> GatewayDirectionComparison {
+    let (status, delta_distance_m, delta_time_s) = match (baseline, comparison) {
+        (Some(before), Some(after)) => (
+            GatewayRouteStatus::Comparable,
+            Some(after.distance_m - before.distance_m),
+            Some(after.time_s - before.time_s),
+        ),
+        (Some(_), None) => (GatewayRouteStatus::BecameUnreachable, None, None),
+        (None, Some(_)) => (GatewayRouteStatus::BecameReachable, None, None),
+        (None, None) => (GatewayRouteStatus::UnreachableInBoth, None, None),
+    };
+    GatewayDirectionComparison {
+        status,
+        baseline,
+        comparison,
+        delta_distance_m,
+        delta_time_s,
+    }
+}
+
+fn aggregate_gateway_values(
+    values: impl IntoIterator<Item = (Option<(f64, f64)>, f64)>,
+    eligible_pairs: usize,
+    eligible_weight: f64,
+) -> GatewayAggregate {
+    let values = values.into_iter().collect::<Vec<_>>();
+    let comparable_pairs = values.iter().filter(|(value, _)| value.is_some()).count();
+    let comparable_weight = values
+        .iter()
+        .filter_map(|(value, weight)| value.map(|_| *weight))
+        .sum();
+    aggregate_gateway_values_with_coverage(
+        values,
+        comparable_pairs,
+        eligible_pairs,
+        comparable_weight,
+        eligible_weight,
+    )
+}
+
+fn aggregate_gateway_values_with_coverage(
+    values: impl IntoIterator<Item = (Option<(f64, f64)>, f64)>,
+    comparable_pairs: usize,
+    eligible_pairs: usize,
+    comparable_weight: f64,
+    eligible_weight: f64,
+) -> GatewayAggregate {
+    let mut weighted_distance = 0.0;
+    let mut weighted_time = 0.0;
+    let mut total_weight = 0.0;
+    for (value, weight) in values {
+        if let Some((distance, time)) = value {
+            weighted_distance += distance * weight;
+            weighted_time += time * weight;
+            total_weight += weight;
+        }
+    }
+    GatewayAggregate {
+        mean_delta_distance_m: (total_weight > 0.0).then_some(weighted_distance / total_weight),
+        mean_delta_time_s: (total_weight > 0.0).then_some(weighted_time / total_weight),
+        comparable_pairs,
+        eligible_pairs,
+        pair_coverage: (eligible_pairs > 0)
+            .then_some(comparable_pairs as f64 / eligible_pairs as f64),
+        length_weighted_coverage: (eligible_weight > 0.0)
+            .then_some(comparable_weight / eligible_weight),
+    }
 }
 
 fn add_route_comparison_properties(
@@ -1331,6 +1587,421 @@ impl MapModel {
         }
     }
 
+    pub fn snap_gateway(
+        &self,
+        neighbourhood: &Neighbourhood,
+        clicked: Coord,
+    ) -> Result<GatewayRoadPosition> {
+        let boundary = neighbourhood.boundary_polygon();
+        let clicked_point = Point::from(clicked);
+        if boundary.intersects(&clicked_point) {
+            bail!("Place gateways outside the neighborhood boundary");
+        }
+
+        let neighborhood_roads: HashSet<_> = neighbourhood.editable_roads().into_iter().collect();
+        let search_area = buffer_aabb(AABB::from_point(clicked.into()), 50.0);
+        let nearest = self
+            .closest_road
+            .locate_in_envelope_intersecting(&search_area)
+            .filter_map(|entry| {
+                let road_id = entry.data;
+                if neighborhood_roads.contains(&road_id) || !self.is_in_driving_graph[&road_id] {
+                    return None;
+                }
+
+                let road = self.get_r(road_id);
+                let point = match road.linestring.closest_point(&clicked_point) {
+                    Closest::Intersection(point) | Closest::SinglePoint(point) => point,
+                    Closest::Indeterminate => return None,
+                };
+                if boundary.intersects(&point) {
+                    return None;
+                }
+                let distance_m = Euclidean.distance(clicked_point, point);
+                let percent_along = road.linestring.line_locate_point(&point)?;
+                Some((distance_m, road_id, percent_along, point.0))
+            })
+            .min_by(|a, b| {
+                a.0.total_cmp(&b.0)
+                    .then_with(|| a.1.cmp(&b.1))
+                    .then_with(|| a.2.total_cmp(&b.2))
+            })
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "No eligible drivable road was found within 50 meters outside the neighborhood"
+                )
+            })?;
+
+        let (distance_m, road, percent_along, point) = nearest;
+        if distance_m > 50.0 {
+            bail!("No eligible drivable road was found within 50 meters outside the neighborhood");
+        }
+
+        Ok(GatewayRoadPosition {
+            road_id: road.0,
+            percent_along,
+            center: coord_to_wgs84_array(self, point),
+        })
+    }
+
+    pub fn calculate_gateway_analysis(
+        &mut self,
+        neighbourhood: &Neighbourhood,
+        gateway_positions: &[GatewayRoadPosition],
+    ) -> Result<GatewayAnalysisResult> {
+        if gateway_positions.is_empty() {
+            bail!("Select at least one gateway");
+        }
+
+        let boundary = neighbourhood.boundary_polygon();
+        let mut segments = neighbourhood
+            .editable_roads()
+            .into_iter()
+            .filter_map(|road| {
+                road_anchor(self, boundary, road).map(|(center, length_m, percent_along)| {
+                    GatewayRoadAnchor {
+                        road,
+                        percent_along,
+                        center,
+                        length_m,
+                    }
+                })
+            })
+            .collect::<Vec<_>>();
+        let mut gateways = Vec::with_capacity(gateway_positions.len());
+        let mut unique_positions = HashSet::new();
+        let neighborhood_roads: HashSet<_> = neighbourhood.editable_roads().into_iter().collect();
+        for selected in gateway_positions {
+            let road = RoadID(selected.road_id);
+            let Some(road_data) = self.roads.get(road.0) else {
+                bail!("A selected gateway refers to an unknown road");
+            };
+            if !selected.percent_along.is_finite()
+                || !(0.0..=1.0).contains(&selected.percent_along)
+                || neighborhood_roads.contains(&road)
+                || !self.is_in_driving_graph[&road]
+            {
+                bail!("A selected gateway is not an eligible exterior road position");
+            }
+            if !unique_positions.insert((road.0, selected.percent_along.to_bits())) {
+                bail!("A gateway position was selected more than once");
+            }
+
+            let point = road_data
+                .linestring
+                .point_at_ratio_from_start(&Euclidean, selected.percent_along)
+                .ok_or_else(|| anyhow::anyhow!("A selected gateway has invalid geometry"))?;
+            if boundary.intersects(&point) {
+                bail!("A selected gateway is on or inside the neighborhood boundary");
+            }
+            gateways.push(GatewayRoadAnchor {
+                road,
+                percent_along: selected.percent_along,
+                center: point.into(),
+                length_m: 0.0,
+            });
+        }
+
+        if segments.is_empty() {
+            bail!("The selected neighborhood has no measurable street segments");
+        }
+        if gateways.is_empty() {
+            bail!("The selected gateways have no measurable road geometry");
+        }
+
+        let sort_by_location = |a: &GatewayRoadAnchor, b: &GatewayRoadAnchor| {
+            let a_point = self.mercator.pt_to_wgs84(a.center);
+            let b_point = self.mercator.pt_to_wgs84(b.center);
+            a_point
+                .x
+                .total_cmp(&b_point.x)
+                .then_with(|| a_point.y.total_cmp(&b_point.y))
+                .then_with(|| {
+                    compare_line_strings(
+                        &self.get_r(a.road).linestring,
+                        &self.get_r(b.road).linestring,
+                    )
+                })
+                .then_with(|| a.percent_along.total_cmp(&b.percent_along))
+        };
+        segments.sort_by(sort_by_location);
+
+        let segment_ids: HashMap<_, _> = segments
+            .iter()
+            .enumerate()
+            .map(|(idx, anchor)| (anchor.road, format!("S{}", idx + 1)))
+            .collect();
+        let gateway_ids: Vec<_> = gateways
+            .iter()
+            .enumerate()
+            .map(|(idx, _)| format!("X{}", idx + 1))
+            .collect();
+
+        self.rebuild_router(1.0);
+        let router_before = self.router_before_with_penalty.as_ref().unwrap();
+        let router_after = self.router_after.as_ref().unwrap();
+        let router_input_before = self.router_input_comparison();
+        let router_input_after = self.router_input_after();
+
+        let mut pairs = Vec::with_capacity(segments.len() * gateways.len());
+        for segment in &segments {
+            for (gateway_idx, gateway) in gateways.iter().enumerate() {
+                let outbound = gateway_direction_comparison(
+                    route_metrics(
+                        router_before,
+                        &router_input_before,
+                        Position {
+                            road: segment.road,
+                            percent_along: segment.percent_along,
+                        },
+                        Position {
+                            road: gateway.road,
+                            percent_along: gateway.percent_along,
+                        },
+                        self,
+                    ),
+                    route_metrics(
+                        router_after,
+                        &router_input_after,
+                        Position {
+                            road: segment.road,
+                            percent_along: segment.percent_along,
+                        },
+                        Position {
+                            road: gateway.road,
+                            percent_along: gateway.percent_along,
+                        },
+                        self,
+                    ),
+                );
+                let inbound = gateway_direction_comparison(
+                    route_metrics(
+                        router_before,
+                        &router_input_before,
+                        Position {
+                            road: gateway.road,
+                            percent_along: gateway.percent_along,
+                        },
+                        Position {
+                            road: segment.road,
+                            percent_along: segment.percent_along,
+                        },
+                        self,
+                    ),
+                    route_metrics(
+                        router_after,
+                        &router_input_after,
+                        Position {
+                            road: gateway.road,
+                            percent_along: gateway.percent_along,
+                        },
+                        Position {
+                            road: segment.road,
+                            percent_along: segment.percent_along,
+                        },
+                        self,
+                    ),
+                );
+                let combined = outbound
+                    .delta_distance_m
+                    .zip(inbound.delta_distance_m)
+                    .map(|(outbound, inbound)| (outbound + inbound) / 2.0);
+                let combined_time = outbound
+                    .delta_time_s
+                    .zip(inbound.delta_time_s)
+                    .map(|(outbound, inbound)| (outbound + inbound) / 2.0);
+
+                pairs.push(GatewayPairResult {
+                    segment_id: segment_ids[&segment.road].clone(),
+                    segment_road: segment.road.0,
+                    gateway_id: gateway_ids[gateway_idx].clone(),
+                    gateway_road: gateway.road.0,
+                    segment_length_m: segment.length_m,
+                    outbound,
+                    inbound,
+                    combined_delta_distance_m: combined,
+                    combined_delta_time_s: combined_time,
+                });
+            }
+        }
+
+        let gateway_count = gateways.len();
+        let segment_count = segments.len();
+        let eligible_pairs = segment_count * gateway_count;
+        let total_segment_length: f64 = segments.iter().map(|s| s.length_m).sum();
+
+        let mut segment_summaries = Vec::with_capacity(segment_count);
+        for (segment, segment_pairs) in segments.iter().zip(pairs.chunks(gateway_count)) {
+            segment_summaries.push(GatewaySegmentSummary {
+                segment_id: segment_ids[&segment.road].clone(),
+                segment_road: segment.road.0,
+                center: coord_to_wgs84_array(self, segment.center),
+                length_m: segment.length_m,
+                outbound: aggregate_gateway_values(
+                    segment_pairs.iter().map(|pair| {
+                        (
+                            pair.outbound
+                                .delta_distance_m
+                                .zip(pair.outbound.delta_time_s),
+                            segment.length_m,
+                        )
+                    }),
+                    gateway_count,
+                    segment.length_m * gateway_count as f64,
+                ),
+                inbound: aggregate_gateway_values(
+                    segment_pairs.iter().map(|pair| {
+                        (
+                            pair.inbound.delta_distance_m.zip(pair.inbound.delta_time_s),
+                            segment.length_m,
+                        )
+                    }),
+                    gateway_count,
+                    segment.length_m * gateway_count as f64,
+                ),
+                combined: aggregate_gateway_values(
+                    segment_pairs.iter().map(|pair| {
+                        (
+                            pair.combined_delta_distance_m
+                                .zip(pair.combined_delta_time_s),
+                            segment.length_m,
+                        )
+                    }),
+                    gateway_count,
+                    segment.length_m * gateway_count as f64,
+                ),
+            });
+        }
+
+        let segment_lengths: HashMap<_, _> = segments
+            .iter()
+            .map(|segment| (segment.road.0, segment.length_m))
+            .collect();
+        let mut pairs_by_gateway = HashMap::<String, Vec<&GatewayPairResult>>::new();
+        for pair in &pairs {
+            pairs_by_gateway
+                .entry(pair.gateway_id.clone())
+                .or_default()
+                .push(pair);
+        }
+        let mut gateway_summaries = Vec::with_capacity(gateway_count);
+        for (gateway_idx, gateway) in gateways.iter().enumerate() {
+            let gateway_id = &gateway_ids[gateway_idx];
+            let gateway_pairs = &pairs_by_gateway[gateway_id];
+            gateway_summaries.push(GatewayRoadSummary {
+                gateway_id: gateway_id.clone(),
+                gateway_road: gateway.road.0,
+                center: coord_to_wgs84_array(self, gateway.center),
+                outbound: aggregate_gateway_values(
+                    gateway_pairs.iter().map(|pair| {
+                        (
+                            pair.outbound
+                                .delta_distance_m
+                                .zip(pair.outbound.delta_time_s),
+                            segment_lengths[&pair.segment_road],
+                        )
+                    }),
+                    segment_count,
+                    total_segment_length,
+                ),
+                inbound: aggregate_gateway_values(
+                    gateway_pairs.iter().map(|pair| {
+                        (
+                            pair.inbound.delta_distance_m.zip(pair.inbound.delta_time_s),
+                            segment_lengths[&pair.segment_road],
+                        )
+                    }),
+                    segment_count,
+                    total_segment_length,
+                ),
+                combined: aggregate_gateway_values(
+                    gateway_pairs.iter().map(|pair| {
+                        (
+                            pair.combined_delta_distance_m
+                                .zip(pair.combined_delta_time_s),
+                            segment_lengths[&pair.segment_road],
+                        )
+                    }),
+                    segment_count,
+                    total_segment_length,
+                ),
+            });
+        }
+
+        let mut outbound_status_counts = GatewayStatusCounts::default();
+        let mut inbound_status_counts = GatewayStatusCounts::default();
+        for pair in &pairs {
+            outbound_status_counts.add(pair.outbound.status);
+            inbound_status_counts.add(pair.inbound.status);
+        }
+
+        let eligible_weight = total_segment_length * gateway_count as f64;
+        let outbound_comparable_pairs = pairs
+            .iter()
+            .filter(|pair| pair.outbound.delta_distance_m.is_some())
+            .count();
+        let inbound_comparable_pairs = pairs
+            .iter()
+            .filter(|pair| pair.inbound.delta_distance_m.is_some())
+            .count();
+        let combined_comparable_pairs = pairs
+            .iter()
+            .filter(|pair| pair.combined_delta_distance_m.is_some())
+            .count();
+        let summary_samples = |get_aggregate: fn(&GatewaySegmentSummary) -> &GatewayAggregate| {
+            segment_summaries.iter().map(move |segment| {
+                let aggregate = get_aggregate(segment);
+                (
+                    aggregate
+                        .mean_delta_distance_m
+                        .zip(aggregate.mean_delta_time_s),
+                    segment.length_m,
+                )
+            })
+        };
+        let summary = GatewayAnalysisSummary {
+            outbound: aggregate_gateway_values_with_coverage(
+                summary_samples(|segment| &segment.outbound),
+                outbound_comparable_pairs,
+                eligible_pairs,
+                segment_summaries
+                    .iter()
+                    .map(|segment| segment.length_m * segment.outbound.comparable_pairs as f64)
+                    .sum(),
+                eligible_weight,
+            ),
+            inbound: aggregate_gateway_values_with_coverage(
+                summary_samples(|segment| &segment.inbound),
+                inbound_comparable_pairs,
+                eligible_pairs,
+                segment_summaries
+                    .iter()
+                    .map(|segment| segment.length_m * segment.inbound.comparable_pairs as f64)
+                    .sum(),
+                eligible_weight,
+            ),
+            combined: aggregate_gateway_values_with_coverage(
+                summary_samples(|segment| &segment.combined),
+                combined_comparable_pairs,
+                eligible_pairs,
+                segment_summaries
+                    .iter()
+                    .map(|segment| segment.length_m * segment.combined.comparable_pairs as f64)
+                    .sum(),
+                eligible_weight,
+            ),
+            outbound_status_counts,
+            inbound_status_counts,
+        };
+
+        Ok(GatewayAnalysisResult {
+            segments: segment_summaries,
+            gateways: gateway_summaries,
+            pairs,
+            summary,
+        })
+    }
+
     fn route_comparison(
         &self,
         router_input_before: &impl RouterInput,
@@ -1485,7 +2156,185 @@ impl DiagonalFilter {
             angle,
         }
     }
+}
 
+#[cfg(test)]
+mod gateway_analysis_tests {
+    use super::*;
+    use crate::osm_tests::load_osm_xml;
+
+    #[test]
+    fn gateway_comparison_classifies_missing_routes_and_keeps_signed_deltas() {
+        let metrics = |distance_m, time_s| GatewayRouteMetrics { distance_m, time_s };
+
+        let comparable =
+            gateway_direction_comparison(Some(metrics(100.0, 20.0)), Some(metrics(80.0, 15.0)));
+        assert!(matches!(comparable.status, GatewayRouteStatus::Comparable));
+        assert_eq!(comparable.delta_distance_m, Some(-20.0));
+        assert_eq!(comparable.delta_time_s, Some(-5.0));
+
+        let became_unreachable = gateway_direction_comparison(Some(metrics(100.0, 20.0)), None);
+        assert!(matches!(
+            became_unreachable.status,
+            GatewayRouteStatus::BecameUnreachable
+        ));
+        assert_eq!(became_unreachable.delta_time_s, None);
+
+        let became_reachable = gateway_direction_comparison(None, Some(metrics(80.0, 15.0)));
+        assert!(matches!(
+            became_reachable.status,
+            GatewayRouteStatus::BecameReachable
+        ));
+        assert_eq!(became_reachable.delta_time_s, None);
+
+        let unreachable = gateway_direction_comparison(None, None);
+        assert!(matches!(
+            unreachable.status,
+            GatewayRouteStatus::UnreachableInBoth
+        ));
+    }
+
+    #[test]
+    fn gateway_aggregation_weights_segment_samples_and_reports_coverage() {
+        let aggregate = aggregate_gateway_values(
+            [
+                (Some((10.0, 20.0)), 100.0),
+                (Some((-2.0, 4.0)), 300.0),
+                (None, 200.0),
+            ],
+            3,
+            600.0,
+        );
+
+        assert_eq!(aggregate.mean_delta_distance_m, Some(1.0));
+        assert_eq!(aggregate.mean_delta_time_s, Some(8.0));
+        assert_eq!(aggregate.comparable_pairs, 2);
+        assert_eq!(aggregate.eligible_pairs, 3);
+        assert_eq!(aggregate.pair_coverage, Some(2.0 / 3.0));
+        assert_eq!(aggregate.length_weighted_coverage, Some(2.0 / 3.0));
+    }
+
+    #[test]
+    fn gateway_analysis_uses_external_road_positions_and_directed_routes() {
+        let mut map = load_osm_xml("two_crossing_one_ways");
+        let segment = RoadID(0);
+        let gateway = RoadID(3);
+        let segment_line = &map.get_r(segment).linestring;
+        let gateway_line = &map.get_r(gateway).linestring;
+        let polygon = {
+            let mut min_x = segment_line.0[0].x;
+            let mut min_y = segment_line.0[0].y;
+            let mut max_x = segment_line.0[0].x;
+            let mut max_y = segment_line.0[0].y;
+            for coord in &segment_line.0 {
+                min_x = min_x.min(coord.x);
+                min_y = min_y.min(coord.y);
+                max_x = max_x.max(coord.x);
+                max_y = max_y.max(coord.y);
+            }
+            let margin = 5.0;
+            Polygon::new(
+                LineString::from(vec![
+                    Coord {
+                        x: min_x - margin,
+                        y: min_y - margin,
+                    },
+                    Coord {
+                        x: max_x + margin,
+                        y: min_y - margin,
+                    },
+                    Coord {
+                        x: max_x + margin,
+                        y: max_y + margin,
+                    },
+                    Coord {
+                        x: min_x - margin,
+                        y: max_y + margin,
+                    },
+                    Coord {
+                        x: min_x - margin,
+                        y: min_y - margin,
+                    },
+                ]),
+                vec![],
+            )
+        };
+        let neighbourhood = Neighbourhood {
+            interior_roads: BTreeSet::from([segment]),
+            main_roads: BTreeSet::new(),
+            editable_intersections: BTreeSet::new(),
+            border_intersections: BTreeSet::new(),
+            boundary: NeighbourhoodBoundary::new(
+                NeighbourhoodDefinition {
+                    geometry: polygon,
+                    name: "test".to_string(),
+                    waypoints: None,
+                },
+                None,
+            ),
+            derived: None,
+        };
+
+        let gateway_point = gateway_line
+            .point_at_ratio_from_start(&Euclidean, 0.5)
+            .unwrap();
+        let selected_gateway = map
+            .snap_gateway(&neighbourhood, gateway_point.into())
+            .unwrap();
+        assert_eq!(selected_gateway.road_id, gateway.0);
+        assert!(map
+            .snap_gateway(
+                &neighbourhood,
+                segment_line
+                    .point_at_ratio_from_start(&Euclidean, 0.5)
+                    .unwrap()
+                    .into()
+            )
+            .is_err());
+
+        let second_gateway = GatewayRoadPosition {
+            road_id: gateway.0,
+            percent_along: 0.75,
+            center: coord_to_wgs84_array(
+                &map,
+                gateway_line
+                    .point_at_ratio_from_start(&Euclidean, 0.75)
+                    .unwrap()
+                    .into(),
+            ),
+        };
+        let result = map
+            .calculate_gateway_analysis(&neighbourhood, &[selected_gateway, second_gateway])
+            .unwrap();
+        let road_zero = result
+            .pairs
+            .iter()
+            .find(|pair| pair.gateway_id == "X1")
+            .unwrap();
+        assert_eq!(result.pairs.len(), 2);
+        assert_eq!(result.gateways.len(), 2);
+        assert_ne!(result.gateways[0].center, result.gateways[1].center);
+        assert!(matches!(
+            road_zero.outbound.status,
+            GatewayRouteStatus::Comparable
+        ));
+        assert!(matches!(
+            road_zero.inbound.status,
+            GatewayRouteStatus::UnreachableInBoth
+        ));
+        assert_eq!(road_zero.combined_delta_time_s, None);
+
+        map.is_in_driving_graph.insert(gateway, false);
+        assert!(map
+            .snap_gateway(&neighbourhood, gateway_point.into())
+            .is_err());
+        assert!(map
+            .calculate_gateway_analysis(&neighbourhood, &[selected_gateway])
+            .is_err());
+    }
+}
+
+impl DiagonalFilter {
     // `movement`: (from, to)
     pub fn allows_movement(&self, movement: &(RoadID, RoadID)) -> bool {
         let (from, to) = movement;

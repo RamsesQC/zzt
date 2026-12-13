@@ -19,6 +19,8 @@ export function pageTitle(mode: Mode["mode"]): string {
       return "Shortcuts";
     case "impact-one-destination":
       return "Impact on one destination";
+    case "average-additional-time":
+      return "Average additional time";
     case "route":
       return "Route";
     case "predict-impact":

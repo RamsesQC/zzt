@@ -48,6 +48,9 @@ export type Mode =
       mode: "impact-one-destination";
     }
   | {
+      mode: "average-additional-time";
+    }
+  | {
       mode: "route";
       prevMode:
         | "pick-neighbourhood"

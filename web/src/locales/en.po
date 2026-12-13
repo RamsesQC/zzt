@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-08-30T11:22:11.838Z\n"
-"PO-Revision-Date: 2026-12-05T22:54:57.014Z\n"
+"PO-Revision-Date: 2026-12-13T18:42:25.140Z\n"
 "Last-Translator: \n"
 "Language: en\n"
 "Language-Team: \n"
@@ -199,6 +199,9 @@ msgstr "Export metrics to GeoJSON"
 
 #: src/AddNeighbourhoodMode.svelte
 #: src/AnimatePaths.svelte
+#: src/AverageAdditionalTimeMode.svelte
+#: src/AverageAdditionalTimeMode.svelte
+#: src/AverageAdditionalTimeMode.svelte
 msgid "FeatureCollection"
 msgstr "FeatureCollection"
 
@@ -2183,6 +2186,7 @@ msgid "Feature"
 msgstr "Feature"
 
 #: src/edit/FreehandLine.svelte
+#: src/AverageAdditionalTimeMode.svelte
 msgid "LineString"
 msgstr "LineString"
 
@@ -3219,6 +3223,9 @@ msgstr "No complete inbound route comparison is available."
 #: src/ImpactOneDestinationMode.svelte
 #: src/ImpactOneDestinationMode.svelte
 #: src/ImpactOneDestinationMode.svelte
+#: src/AverageAdditionalTimeMode.svelte
+#: src/AverageAdditionalTimeMode.svelte
+#: src/AverageAdditionalTimeMode.svelte
 msgid "Unavailable"
 msgstr "Unavailable"
 
@@ -3424,3 +3431,194 @@ msgstr "Delete selected"
 #: src/edit/NeighbourhoodMode.svelte
 msgid "Active configuration: <0/>"
 msgstr "Active configuration: <0/>"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Calculating gateway routes"
+msgstr "Calculating gateway routes"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid ""
+"Compare average additional travel time and distance from neighborhood\n"
+"street segments to selected gateways, and in the reverse direction.\n"
+"Segment lengths are weighted in meters; results are not demand-weighted."
+msgstr ""
+"Compare average additional travel time and distance from neighborhood\n"
+"street segments to selected gateways, and in the reverse direction.\n"
+"Segment lengths are weighted in meters; results are not demand-weighted."
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Choose gateways"
+msgstr "Choose gateways"
+
+#~ msgid ""
+#~ "Select one or more eligible interior roads that connect to the\n"
+#~ "neighborhood boundary. Main/boundary roads and roads excluded from\n"
+#~ "driving are not eligible. Click a selected road again to remove it."
+#~ msgstr ""
+#~ "Select one or more eligible interior roads that connect to the\n"
+#~ "neighborhood boundary. Main/boundary roads and roads excluded from\n"
+#~ "driving are not eligible. Click a selected road again to remove it."
+
+#. placeholder {0}: selectedGateways.length
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Selected gateways: {0}"
+msgstr "Selected gateways: {0}"
+
+#~ msgid "No eligible gateways are available in this neighborhood."
+#~ msgstr "No eligible gateways are available in this neighborhood."
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Analyze"
+msgstr "Analyze"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Neighborhood results"
+msgstr "Neighborhood results"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Change"
+msgstr "Change"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Outbound"
+msgstr "Outbound"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Inbound"
+msgstr "Inbound"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Both"
+msgstr "Both"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Average time"
+msgstr "Average time"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Average distance"
+msgstr "Average distance"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Length-weighted coverage"
+msgstr "Length-weighted coverage"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid ""
+"A negative change is an improvement. The combined result averages\n"
+"inbound and outbound deltas only where both directions are comparable."
+msgstr ""
+"A negative change is an improvement. The combined result averages\n"
+"inbound and outbound deltas only where both directions are comparable."
+
+#. placeholder {0}: analysis.summary.outbound_status_counts.became_unreachable
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Outbound became unreachable: {0}"
+msgstr "Outbound became unreachable: {0}"
+
+#. placeholder {0}: analysis.summary.inbound_status_counts.became_unreachable
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Inbound became unreachable: {0}"
+msgstr "Inbound became unreachable: {0}"
+
+#. placeholder {0}: analysis.summary.outbound_status_counts.became_reachable
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Outbound became reachable: {0}"
+msgstr "Outbound became reachable: {0}"
+
+#. placeholder {0}: analysis.summary.inbound_status_counts.became_reachable
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Inbound became reachable: {0}"
+msgstr "Inbound became reachable: {0}"
+
+#. placeholder {0}: formatSigned(props.combined_delta_time_s, prettyPrintTime)
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Combined additional time: {0}"
+msgstr "Combined additional time: {0}"
+
+#. placeholder {0}: formatSigned( props.combined_delta_distance_m, prettyPrintDistance, )
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Combined additional distance: {0}"
+msgstr "Combined additional distance: {0}"
+
+#. placeholder {0}: props.combined_coverage == null ? "Unavailable" : `${Math.round(props.combined_coverage * 100)}%`
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Comparable-route coverage: {0}"
+msgstr "Comparable-route coverage: {0}"
+
+#~ msgid "Selected gateway"
+#~ msgstr "Selected gateway"
+
+#~ msgid "Click to select gateway"
+#~ msgstr "Click to select gateway"
+
+#~ msgid ""
+#~ "Click a drivable road outside the neighborhood boundary to place a\n"
+#~ "gateway marker (X). The marker snaps to an eligible road within 50 meters.\n"
+#~ "Roads inside the neighborhood and roads excluded from driving cannot be\n"
+#~ "selected."
+#~ msgstr ""
+#~ "Click a drivable road outside the neighborhood boundary to place a\n"
+#~ "gateway marker (X). The marker snaps to an eligible road within 50 meters.\n"
+#~ "Roads inside the neighborhood and roads excluded from driving cannot be\n"
+#~ "selected."
+
+#. placeholder {0}: index + 1
+#: src/AverageAdditionalTimeMode.svelte
+msgid "X{0} <0>Remove</0>"
+msgstr "X{0} <0>Remove</0>"
+
+#. placeholder {0}: index + 1
+#. placeholder {0}: index + 1
+#: src/AverageAdditionalTimeMode.svelte
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Remove gateway X{0}"
+msgstr "Remove gateway X{0}"
+
+#. placeholder {0}: index + 1
+#: src/AverageAdditionalTimeMode.svelte
+msgid "X{0}"
+msgstr "X{0}"
+
+#~ msgid ""
+#~ "Click a drivable road outside the neighborhood boundary to place a\n"
+#~ "gateway marker (X). The marker snaps to an eligible road within 50 meters.\n"
+#~ "Roads inside the neighborhood and roads excluded from driving cannot be\n"
+#~ "selected. Click a marker or its Remove button to remove it."
+#~ msgstr ""
+#~ "Click a drivable road outside the neighborhood boundary to place a\n"
+#~ "gateway marker (X). The marker snaps to an eligible road within 50 meters.\n"
+#~ "Roads inside the neighborhood and roads excluded from driving cannot be\n"
+#~ "selected. Click a marker or its Remove button to remove it."
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Unnamed neighbourhood"
+msgstr "Unnamed neighbourhood"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Original OSM baseline"
+msgstr "Original OSM baseline"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Current active edits"
+msgstr "Current active edits"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Building spreadsheet"
+msgstr "Building spreadsheet"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Download Excel workbook"
+msgstr "Download Excel workbook"
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid ""
+"Click a drivable road outside the neighborhood boundary to place a gateway\n"
+"marker (X). The marker snaps to an eligible road within 50 meters. Roads\n"
+"inside the neighborhood and roads excluded from driving cannot be\n"
+"selected. Click a marker or its Remove button to remove it."
+msgstr ""
+"Click a drivable road outside the neighborhood boundary to place a gateway\n"
+"marker (X). The marker snaps to an eligible road within 50 meters. Roads\n"
+"inside the neighborhood and roads excluded from driving cannot be\n"
+"selected. Click a marker or its Remove button to remove it."
