@@ -130,6 +130,10 @@ export class Backend {
     return gj;
   }
 
+  renderNeighbourhoodBoundary(): NeighbourhoodDefinitionFeature {
+    return JSON.parse(this.inner.renderNeighbourhoodBoundary());
+  }
+
   // This adds a 'color' property to all cells. It's nicer to keep this on the
   // frontend, since it's about styling.
   renderNeighbourhoodBeforeEdits(): RenderNeighbourhoodOutput {
@@ -321,6 +325,18 @@ export class Backend {
     );
   }
 
+  snapGateway(point: LngLat): GatewayRoadPosition {
+    return JSON.parse(this.inner.snapGateway(point.lng, point.lat));
+  }
+
+  calculateGatewayAnalysis(
+    gateways: GatewayRoadPosition[],
+  ): GatewayAnalysisResult {
+    return JSON.parse(
+      this.inner.calculateGatewayAnalysis(gateways),
+    );
+  }
+
   predictImpact(fastSample: boolean): Impact {
     return JSON.parse(this.inner.predictImpact(fastSample));
   }
@@ -493,6 +509,93 @@ export interface MetricBuckets {
 }
 
 export type ImpactDirection = "outbound" | "inbound" | "both";
+
+export type GatewayRouteStatus =
+  | "comparable"
+  | "became_unreachable"
+  | "became_reachable"
+  | "unreachable_in_both";
+
+export interface GatewayRoadPosition {
+  road_id: number;
+  percent_along: number;
+  center: [number, number];
+}
+
+export interface GatewayRouteMetrics {
+  distance_m: number;
+  time_s: number;
+}
+
+export interface GatewayDirectionComparison {
+  status: GatewayRouteStatus;
+  baseline: GatewayRouteMetrics | null;
+  comparison: GatewayRouteMetrics | null;
+  delta_distance_m: number | null;
+  delta_time_s: number | null;
+}
+
+export interface GatewayAggregate {
+  mean_delta_distance_m: number | null;
+  mean_delta_time_s: number | null;
+  comparable_pairs: number;
+  eligible_pairs: number;
+  pair_coverage: number | null;
+  length_weighted_coverage: number | null;
+}
+
+export interface GatewayPairResult {
+  segment_id: string;
+  segment_road: number;
+  gateway_id: string;
+  gateway_road: number;
+  segment_length_m: number;
+  outbound: GatewayDirectionComparison;
+  inbound: GatewayDirectionComparison;
+  combined_delta_distance_m: number | null;
+  combined_delta_time_s: number | null;
+}
+
+export interface GatewaySegmentSummary {
+  segment_id: string;
+  segment_road: number;
+  center: [number, number];
+  length_m: number;
+  outbound: GatewayAggregate;
+  inbound: GatewayAggregate;
+  combined: GatewayAggregate;
+}
+
+export interface GatewayRoadSummary {
+  gateway_id: string;
+  gateway_road: number;
+  center: [number, number];
+  outbound: GatewayAggregate;
+  inbound: GatewayAggregate;
+  combined: GatewayAggregate;
+}
+
+export interface GatewayStatusCounts {
+  comparable: number;
+  became_unreachable: number;
+  became_reachable: number;
+  unreachable_in_both: number;
+}
+
+export interface GatewayAnalysisSummary {
+  outbound: GatewayAggregate;
+  inbound: GatewayAggregate;
+  combined: GatewayAggregate;
+  outbound_status_counts: GatewayStatusCounts;
+  inbound_status_counts: GatewayStatusCounts;
+}
+
+export interface GatewayAnalysisResult {
+  segments: GatewaySegmentSummary[];
+  gateways: GatewayRoadSummary[];
+  pairs: GatewayPairResult[];
+  summary: GatewayAnalysisSummary;
+}
 
 export type TurnRestrictions = FeatureCollection<
   Point,

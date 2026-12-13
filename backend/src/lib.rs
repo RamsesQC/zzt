@@ -13,7 +13,7 @@ use self::render_cells::RenderCells;
 pub use self::route::Router;
 pub use self::shortcuts::Shortcuts;
 use crate::geo_helpers::make_polygon_valid;
-use crate::map_model::{Command, ProjectDetails};
+use crate::map_model::{Command, GatewayRoadPosition, ProjectDetails};
 use crate::neighbourhood::WayPoint;
 use geo::{Coord, LineString, Polygon};
 use geojson::{Feature, FeatureCollection, GeoJson, Geometry};
@@ -174,6 +174,15 @@ impl LTN {
             serde_json::to_string(&self.neighbourhood.as_ref().unwrap().to_gj(&self.map))
                 .map_err(err_to_js)?,
         )
+    }
+
+    #[wasm_bindgen(js_name = renderNeighbourhoodBoundary)]
+    pub fn render_neighbourhood_boundary(&self) -> Result<String, JsValue> {
+        let neighbourhood = self
+            .neighbourhood
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("No neighborhood is selected"))?;
+        serde_json::to_string(&neighbourhood.boundary.to_feature(&self.map)).map_err(err_to_js)
     }
 
     #[wasm_bindgen(js_name = renderNeighbourhoodBeforeEdits)]
@@ -609,6 +618,38 @@ impl LTN {
             direction,
         ))
         .map_err(err_to_js)?)
+    }
+
+    #[wasm_bindgen(js_name = snapGateway)]
+    pub fn snap_gateway(&self, x: f64, y: f64) -> Result<String, JsValue> {
+        let neighbourhood = self
+            .neighbourhood
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("No neighborhood is selected"))?;
+        let clicked = self.map.mercator.pt_to_mercator(Coord { x, y });
+        let position = self
+            .map
+            .snap_gateway(neighbourhood, clicked)
+            .map_err(err_to_js)?;
+        serde_json::to_string(&position).map_err(err_to_js)
+    }
+
+    #[wasm_bindgen(js_name = calculateGatewayAnalysis)]
+    pub fn calculate_gateway_analysis(
+        &mut self,
+        selected_gateways: JsValue,
+    ) -> Result<String, JsValue> {
+        let selected_gateways: Vec<GatewayRoadPosition> =
+            serde_wasm_bindgen::from_value(selected_gateways)?;
+        let neighbourhood = self
+            .neighbourhood
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("No neighborhood is selected"))?;
+        let result = self
+            .map
+            .calculate_gateway_analysis(neighbourhood, &selected_gateways)
+            .map_err(err_to_js)?;
+        serde_json::to_string(&result).map_err(err_to_js)
     }
 
     /// Returns GJ with a LineString per road, with before/after counts

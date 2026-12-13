@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-08-30T11:22:11.919Z\n"
-"PO-Revision-Date: 2026-12-05T22:54:57.441Z\n"
+"PO-Revision-Date: 2026-12-13T18:42:25.154Z\n"
 "Last-Translator: \n"
 "Language: hu\n"
 "Language-Team: \n"
@@ -81,6 +81,9 @@ msgstr ""
 
 #: src/AddNeighbourhoodMode.svelte
 #: src/AnimatePaths.svelte
+#: src/AverageAdditionalTimeMode.svelte
+#: src/AverageAdditionalTimeMode.svelte
+#: src/AverageAdditionalTimeMode.svelte
 msgid "FeatureCollection"
 msgstr ""
 
@@ -1858,6 +1861,7 @@ msgid "Feature"
 msgstr ""
 
 #: src/edit/FreehandLine.svelte
+#: src/AverageAdditionalTimeMode.svelte
 msgid "LineString"
 msgstr ""
 
@@ -2697,6 +2701,9 @@ msgstr ""
 #: src/ImpactOneDestinationMode.svelte
 #: src/ImpactOneDestinationMode.svelte
 #: src/ImpactOneDestinationMode.svelte
+#: src/AverageAdditionalTimeMode.svelte
+#: src/AverageAdditionalTimeMode.svelte
+#: src/AverageAdditionalTimeMode.svelte
 msgid "Unavailable"
 msgstr ""
 
@@ -2859,4 +2866,175 @@ msgstr ""
 
 #: src/edit/NeighbourhoodMode.svelte
 msgid "Active configuration: <0/>"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Calculating gateway routes"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid ""
+"Compare average additional travel time and distance from neighborhood\n"
+"street segments to selected gateways, and in the reverse direction.\n"
+"Segment lengths are weighted in meters; results are not demand-weighted."
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Choose gateways"
+msgstr ""
+
+#~ msgid ""
+#~ "Select one or more eligible interior roads that connect to the\n"
+#~ "neighborhood boundary. Main/boundary roads and roads excluded from\n"
+#~ "driving are not eligible. Click a selected road again to remove it."
+#~ msgstr ""
+
+#. placeholder {0}: selectedGateways.length
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Selected gateways: {0}"
+msgstr ""
+
+#~ msgid "No eligible gateways are available in this neighborhood."
+#~ msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Analyze"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Neighborhood results"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Change"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Outbound"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Inbound"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Both"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Average time"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Average distance"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Length-weighted coverage"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid ""
+"A negative change is an improvement. The combined result averages\n"
+"inbound and outbound deltas only where both directions are comparable."
+msgstr ""
+
+#. placeholder {0}: analysis.summary.outbound_status_counts.became_unreachable
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Outbound became unreachable: {0}"
+msgstr ""
+
+#. placeholder {0}: analysis.summary.inbound_status_counts.became_unreachable
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Inbound became unreachable: {0}"
+msgstr ""
+
+#. placeholder {0}: analysis.summary.outbound_status_counts.became_reachable
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Outbound became reachable: {0}"
+msgstr ""
+
+#. placeholder {0}: analysis.summary.inbound_status_counts.became_reachable
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Inbound became reachable: {0}"
+msgstr ""
+
+#. placeholder {0}: formatSigned(props.combined_delta_time_s, prettyPrintTime)
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Combined additional time: {0}"
+msgstr ""
+
+#. placeholder {0}: formatSigned( props.combined_delta_distance_m, prettyPrintDistance, )
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Combined additional distance: {0}"
+msgstr ""
+
+#. placeholder {0}: props.combined_coverage == null ? "Unavailable" : `${Math.round(props.combined_coverage * 100)}%`
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Comparable-route coverage: {0}"
+msgstr ""
+
+#~ msgid "Selected gateway"
+#~ msgstr ""
+
+#~ msgid "Click to select gateway"
+#~ msgstr ""
+
+#~ msgid ""
+#~ "Click a drivable road outside the neighborhood boundary to place a\n"
+#~ "gateway marker (X). The marker snaps to an eligible road within 50 meters.\n"
+#~ "Roads inside the neighborhood and roads excluded from driving cannot be\n"
+#~ "selected."
+#~ msgstr ""
+
+#. placeholder {0}: index + 1
+#: src/AverageAdditionalTimeMode.svelte
+msgid "X{0} <0>Remove</0>"
+msgstr ""
+
+#. placeholder {0}: index + 1
+#. placeholder {0}: index + 1
+#: src/AverageAdditionalTimeMode.svelte
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Remove gateway X{0}"
+msgstr ""
+
+#. placeholder {0}: index + 1
+#: src/AverageAdditionalTimeMode.svelte
+msgid "X{0}"
+msgstr ""
+
+#~ msgid ""
+#~ "Click a drivable road outside the neighborhood boundary to place a\n"
+#~ "gateway marker (X). The marker snaps to an eligible road within 50 meters.\n"
+#~ "Roads inside the neighborhood and roads excluded from driving cannot be\n"
+#~ "selected. Click a marker or its Remove button to remove it."
+#~ msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Unnamed neighbourhood"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Original OSM baseline"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Current active edits"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Building spreadsheet"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid "Download Excel workbook"
+msgstr ""
+
+#: src/AverageAdditionalTimeMode.svelte
+msgid ""
+"Click a drivable road outside the neighborhood boundary to place a gateway\n"
+"marker (X). The marker snaps to an eligible road within 50 meters. Roads\n"
+"inside the neighborhood and roads excluded from driving cannot be\n"
+"selected. Click a marker or its Remove button to remove it."
 msgstr ""

@@ -44,6 +44,7 @@
   import { DisableInteractiveLayers, layerId, StreetView } from "./common";
   import { ModalFilterType } from "./common/ModalFilterType";
   import { fixAllLayerOrderings } from "./common/zorder";
+  import AverageAdditionalTimeMode from "./AverageAdditionalTimeMode.svelte";
   import DebugDemandMode from "./DebugDemandMode.svelte";
   import DebugIntersectionsMode from "./DebugIntersectionsMode.svelte";
   import DebugNeighbourhoodMode from "./DebugNeighbourhoodMode.svelte";
@@ -315,6 +316,8 @@
                 <ViewShortcutsMode />
               {:else if $mode.mode == "impact-one-destination"}
                 <ImpactOneDestinationMode />
+              {:else if $mode.mode == "average-additional-time"}
+                <AverageAdditionalTimeMode />
               {:else if $mode.mode == "route"}
                 <RouteMode prevMode={$mode.prevMode} />
               {:else if $mode.mode == "predict-impact"}

@@ -37,6 +37,7 @@
     "@turf/distance": "^7.2.0",
     "@wuchale/svelte": "^0.15.0",
     "@wuchale/vite-plugin": "^0.14.6",
+    "exceljs": "^4.4.0",
     "flag-icons": "^7.5.0",
     "lucide-svelte": "^0.544.0",
     "route-snapper": "^0.4.9",

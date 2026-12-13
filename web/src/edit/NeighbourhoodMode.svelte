@@ -611,6 +611,9 @@
             <ModeLink mode={{ mode: "impact-one-destination" }} />
           </li>
           <li>
+            <ModeLink mode={{ mode: "average-additional-time" }} />
+          </li>
+          <li>
             <ModeLink
               mode={{
                 mode: "set-boundary",

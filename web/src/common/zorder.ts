@@ -90,6 +90,13 @@ const layerZorder = [
   "debug-filters",
 
   "cells",
+  "gateway-analysis-cells",
+  "gateway-analysis-neighbourhood-highlight",
+  "gateway-analysis-base-roads",
+  "gateway-analysis-result-roads",
+  "gateway-analysis-neighbourhood-boundary-halo",
+  "gateway-analysis-neighbourhood-boundary",
+  "gateway-analysis-labels",
   "before-edits-cells",
   "interior-roads-outlines",
   "before-edits-interior-roads-outlines",
